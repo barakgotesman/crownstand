@@ -290,12 +290,14 @@ src/
 ├── storage/            settings and local stats, versioned
 ├── i18n/locales/en.json
 └── styles/             design tokens
-tests/   docs/
+docs/
+e2e/               Playwright tests that drive the whole game on a landscape phone viewport
 ```
 
 ### Rules
 
 - `engine`, `mapgen` and `ai` are plain TypeScript: no React, three.js, DOM or audio. They run headless in tests.
+- **Tests live next to the code they test.** `foo.ts` has `foo.test.ts` in the same folder (`unitRig.ts` and `unitRig.test.ts`, `Hud.tsx` and `Hud.test.tsx`). A test that covers several modules sits beside the main one. Only whole-game Playwright tests go in `e2e/`. Never put unit tests in a separate `tests/` folder.
 - The simulation uses a **fixed time step**. Rendering reads its state and interpolates.
 - **Do not put per-frame positions in React state.** Read them in `useFrame` through refs. The HUD subscribes to a small snapshot updated a few times per second.
 - The engine emits events; rendering, audio, haptics and UI react to them.
@@ -333,7 +335,7 @@ Work one milestone at a time. After each, run the checks, report, and **stop for
 
 - Prefer simple, maintainable solutions. Do not build ahead of the current milestone.
 - Every function gets a short JSDoc; non-obvious blocks get a comment explaining why.
-- Write tests alongside engine, mapgen and AI code.
+- Write tests alongside engine, mapgen and AI code, in a `*.test.ts` file next to each module (see Architecture).
 - Run typecheck, lint, tests and build after meaningful changes, and say what was not run.
 - Ask before changing any rule in section 3 or adding product behavior that conflicts with this file.
 
