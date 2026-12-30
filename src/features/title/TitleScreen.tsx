@@ -4,6 +4,7 @@ import { useSessionStore } from '@/app/sessionStore'
 import { CrownMark } from '@/components/CrownMark'
 import { Button } from '@/components/ui/Button'
 import { useUnitPortraits } from '@/features/art/useArt'
+import { InstallButton } from '@/features/install/InstallButton'
 import { t, type TextKey } from '@/i18n'
 
 /** The drifting 3D backdrop is loaded on demand so the menu itself paints first. */
@@ -72,6 +73,7 @@ export function TitleScreen() {
             <span>{t('menu.maps')}</span>
             <span className="font-body text-xs font-normal opacity-80">{battlefieldName}</span>
           </Button>
+          <InstallButton />
         </nav>
       </div>
     </main>
