@@ -4,7 +4,6 @@ import {
   InstancedMesh,
   Matrix4,
   MathUtils,
-  MeshStandardMaterial,
   Quaternion,
   Vector3,
   type BufferGeometry,
@@ -30,6 +29,7 @@ import type { Vec3 } from './models/kit'
 import type { ModelPart, UnitModel } from './models/types'
 import { WARBAND_COLORS } from '@/styles/tokens'
 import { aboutPivot, aboutPivotSquashed } from './pivot'
+import { createToonMaterial, disposeToon } from './toon'
 import { ATTACK_DURATION, NOT_STOPPED, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
 
 /** Most units the engine allows on the field at once. */
@@ -166,7 +166,7 @@ export class UnitRig {
   /** What the last `draw` put on screen; handy for tests and for a debug overlay. */
   readonly drawn = { units: 0, knights: 0, studs: 0, pauldrons: 0 }
 
-  private readonly material = new MeshStandardMaterial({ vertexColors: true, flatShading: true })
+  private readonly material = createToonMaterial()
   private readonly geometries: BufferGeometry[] = []
   private readonly classes = {} as Record<ClassId, ClassMeshes>
   private readonly base: InstancedMesh
@@ -516,7 +516,7 @@ export class UnitRig {
   /** Frees every geometry and material the rig created. */
   dispose(): void {
     for (const geometry of this.geometries) geometry.dispose()
-    this.material.dispose()
+    disposeToon(this.material)
     for (const child of this.group.children) (child as InstancedMesh).dispose()
   }
 }

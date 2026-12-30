@@ -244,3 +244,18 @@ export const FX_COLORS = {
   rankEnd: 0x6fb4ff,
   water: 0xbfe6ff,
 } as const
+
+/**
+ * The toon look: how many bands light falls in and how the ink edge around shapes behaves. Bands run
+ * from shadow to light; the ink is a warm near-black so edges feel drawn, not cut.
+ */
+export const TOON = {
+  bands: [0.62, 0.84, 1],
+  ink: '#1d130d',
+  /** Edge strength on figures and creatures, which must pop off the ground. */
+  figureRim: 0.85,
+  /** A lighter edge for props and the map's obstacles. */
+  worldRim: 0.5,
+  /** Where along the turn away from the camera the ink begins. */
+  rimStart: 0.55,
+} as const

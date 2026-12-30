@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry } from 'three'
+import { Group, InstancedMesh, MathUtils, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three'
 import { CREATURES, MATCH, type CreatureKind } from '../config/match'
 import type { GameEvent, GameState, Vec2 } from '../engine/types'
 import {
@@ -14,6 +14,7 @@ import {
 } from './creaturePoses'
 import { CREATURE_LOOK, buildCreatureModel, type CreatureModel } from './models/creatures'
 import { aboutPivot, aboutPivotSquashed } from './pivot'
+import { createToonMaterial, disposeToon } from './toon'
 
 /** Most creatures of one kind drawn at once, counting those still toppling over. */
 export const CREATURE_CAPACITY = 32
@@ -82,7 +83,7 @@ function turnToward(heading: number, target: number, delta: number): number {
  * It owns its geometry and must be disposed.
  */
 export class CreatureRig {
-  private readonly material = new MeshStandardMaterial({ vertexColors: true, flatShading: true })
+  private readonly material = createToonMaterial()
   private readonly geometries: BufferGeometry[] = []
   private readonly kinds = new Map<CreatureKind, KindRig>()
   private readonly tracked = new Map<number, Tracked>()
@@ -224,7 +225,7 @@ export class CreatureRig {
   /** Frees every geometry and material the rig created and removes its meshes. */
   dispose(): void {
     for (const geometry of this.geometries) geometry.dispose()
-    this.material.dispose()
+    disposeToon(this.material)
     for (const rig of this.kinds.values()) {
       for (const mesh of Object.values(rig.meshes)) {
         mesh.dispose()

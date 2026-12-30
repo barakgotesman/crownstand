@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry } from 'three'
+import { Group, InstancedMesh, MathUtils, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three'
 import { biomeCreatureKinds, type BiomeId } from '../config/biomes'
 import { MATCH } from '../config/match'
 import type { GameEvent, GameState, Vec2 } from '../engine/types'
@@ -10,6 +10,8 @@ import {
   buildCoin,
 } from './models/props'
 import { aboutPivot } from './pivot'
+import { createToonMaterial, disposeToon } from './toon'
+import { TOON } from '@/styles/tokens'
 
 /** Most of each prop the engine can have at once. */
 export const PROP_CAPACITY = { coins: 320, chests: 24 } as const
@@ -63,7 +65,7 @@ function towardCenter(pos: Vec2): number {
 export class PropRig {
   readonly group = new Group()
 
-  private readonly material = new MeshStandardMaterial({ vertexColors: true, flatShading: true })
+  private readonly material = createToonMaterial({ rimStrength: TOON.worldRim })
   private readonly geometries: BufferGeometry[] = []
   private readonly coins = this.mesh(buildCoin(), PROP_CAPACITY.coins)
   private readonly chestBases = this.mesh(buildChestBase(), PROP_CAPACITY.chests + OPENING_LIMIT)
@@ -155,7 +157,7 @@ export class PropRig {
   dispose(): void {
     this.creatures?.dispose()
     for (const geometry of this.geometries) geometry.dispose()
-    this.material.dispose()
+    disposeToon(this.material)
     for (const child of this.group.children) (child as InstancedMesh).dispose()
   }
 }
