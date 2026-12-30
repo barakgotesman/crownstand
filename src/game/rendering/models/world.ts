@@ -177,40 +177,112 @@ export function buildObstacle(kind: ObstacleKind): BufferGeometry {
   return merge(OBSTACLES[kind]())
 }
 
+/** A lit torch on a short pole: wood, an iron cup and a flame. */
+function torch(x: number, y: number, z: number): BufferGeometry[] {
+  return [
+    cyl(0.05, 0.06, 0.8, 4, S.woodDark, { at: [x, y, z] }),
+    cyl(0.12, 0.07, 0.14, 5, S.ironDark, { at: [x, y + 0.45, z] }),
+    cone(0.13, 0.4, 5, S.ember, { at: [x, y + 0.7, z] }),
+    cone(0.07, 0.26, 4, S.glow, { at: [x, y + 0.72, z] }),
+  ]
+}
+
+/** One sail of the windmill: a spar, cross bars and two cloth panels, turned to point along an arm. */
+function sail(index: number, hub: [number, number, number]): BufferGeometry[] {
+  const angle = (index * Math.PI) / 2 + 0.35
+  const dx = Math.sin(angle)
+  const dy = Math.cos(angle)
+  // A box turned by -angle about z has its long side along the arm.
+  const along = (distance: number, sideways = 0): [number, number, number] => [hub[0] + dx * distance + dy * sideways, hub[1] + dy * distance - dx * sideways, hub[2]]
+  const turn: [number, number, number] = [0, 0, -angle]
+  return [
+    box(0.14, 4.6, 0.1, S.woodDark, { at: along(2.4), rot: turn }),
+    ...[1.1, 2.3, 3.5].map((r) => box(0.9, 0.07, 0.07, S.wood, { at: along(r), rot: turn })),
+    box(0.62, 1.7, 0.05, index % 2 === 0 ? S.wax : S.banner, { at: along(3.2, 0.4), rot: turn }),
+    box(0.62, 1.2, 0.05, index % 2 === 0 ? S.banner : S.wax, { at: along(1.7, 0.4), rot: turn }),
+  ]
+}
+
 const LANDMARKS: Record<LandmarkKind, () => BufferGeometry[]> = {
   windmill: () => [
-    cyl(1.5, 2.1, 4.2, 8, C.linen, { at: [0, 2.1, 0] }),
-    cone(2.0, 1.8, 8, C.woodDark, { at: [0, 5.1, 0] }),
-    box(0.9, 1.3, 0.2, C.woodDark, { at: [0, 0.65, 2.0] }),
-    cyl(0.25, 0.25, 1.4, 5, C.wood, { at: [0, 4.4, 1.7], rot: [Math.PI / 2, 0, 0] }),
-    ...[0, 1, 2, 3].map((i) =>
-      box(0.55, 4.4, 0.08, C.wax, { at: [Math.sin((i * Math.PI) / 2) * 2.2, 4.4 + Math.cos((i * Math.PI) / 2) * 2.2, 2.5], rot: [0, 0, (i * Math.PI) / 2 + 0.3] }),
-    ),
+    cyl(1.9, 2.3, 0.6, 8, S.stone, { at: [0, 0.3, 0] }),
+    cyl(1.5, 2.1, 4.2, 8, S.linen, { at: [0, 2.1, 0] }),
+    cone(2.1, 1.0, 8, S.woodDark, { at: [0, 4.6, 0] }),
+    cone(1.6, 1.4, 8, S.clay, { at: [0, 5.4, 0] }),
+    bead(0.18, S.gold, [0, 6.2, 0]),
+    box(0.9, 1.3, 0.2, S.woodDark, { at: [0, 0.95, 2.05] }),
+    box(0.7, 0.3, 0.22, S.woodDark, { at: [0, 1.65, 2.05] }),
+    bead(0.06, S.gold, [0.28, 0.95, 2.18]),
+    ...[-0.9, 0.9].map((x) => box(0.4, 0.6, 0.12, S.woodDark, { at: [x, 2.3, 1.75] })),
+    box(0.45, 0.65, 0.1, S.lanternGlow, { at: [0, 3.2, 1.6] }),
+    ...[-0.9, 0.9].map((x) => box(0.5, 0.08, 0.18, S.wood, { at: [x, 2.0, 1.8] })),
+    cyl(0.3, 0.3, 0.9, 6, S.wood, { at: [0, 4.4, 2.2], rot: [Math.PI / 2, 0, 0] }),
+    ...[0, 1, 2, 3].flatMap((i) => sail(i, [0, 4.4, 2.6])),
+    ball(0.45, S.sack, { at: [1.3, 0.45, 2.3], scale: [1, 0.9, 0.9] }),
+    ball(0.4, S.linen, { at: [1.75, 0.4, 1.95], scale: [1, 0.9, 0.9] }),
+    box(1.4, 0.2, 0.6, S.stoneDark, { at: [0, 0.1, 2.4] }),
+    cyl(0.03, 0.03, 1.2, 4, S.woodDark, { at: [0, 6.6, 0] }),
+    box(0.6, 0.3, 0.03, S.banner, { at: [0.35, 6.85, 0] }),
   ],
   bellTower: () => [
-    box(2.6, 5.5, 2.6, C.stone, { at: [0, 2.75, 0] }),
-    box(2.0, 1.6, 2.0, C.stoneDark, { at: [0.2, 6.3, 0.1], rot: [0, 0.2, 0] }),
-    box(0.7, 1.0, 0.7, C.stone, { at: [-0.9, 7.4, 0.6] }),
-    box(0.8, 0.7, 0.8, C.stone, { at: [0.8, 7.2, -0.6] }),
-    cone(0.55, 0.9, 6, C.gold, { at: [0, 5.2, 1.0], rot: [Math.PI, 0, 0] }),
-    box(0.8, 1.4, 0.4, C.ironDark, { at: [0, 1.0, 1.4] }),
+    box(2.6, 5.5, 2.6, S.stone, { at: [0, 2.75, 0] }),
+    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => box(0.5, 3.2, 0.5, S.stoneDark, { at: [x * 1.45, 1.6, z * 1.45] }))),
+    box(2.0, 1.6, 2.0, S.stoneDark, { at: [0.2, 6.3, 0.1], rot: [0, 0.2, 0] }),
+    box(0.7, 1.0, 0.7, S.stone, { at: [-0.9, 7.4, 0.6] }),
+    box(0.8, 0.7, 0.8, S.stone, { at: [0.8, 7.2, -0.6] }),
+    box(0.5, 0.5, 0.5, S.stoneDark, { at: [-0.2, 7.1, -0.8] }),
+    box(1.0, 1.3, 0.12, S.ironDark, { at: [0, 6.2, 1.1] }),
+    cone(0.55, 0.9, 6, S.gold, { at: [0, 5.9, 1.0], rot: [Math.PI, 0, 0] }),
+    bead(0.14, S.ironDark, [0, 5.35, 1.0]),
+    ...[2.2, 3.6].map((y) => box(0.5, 0.9, 0.1, S.ironDark, { at: [0, y, 1.32] })),
+    box(0.9, 1.4, 0.2, S.woodDark, { at: [0, 0.9, 1.35] }),
+    box(1.0, 0.25, 0.25, S.stoneDark, { at: [0, 1.7, 1.35] }),
+    ball(0.5, S.moss, { at: [-1.2, 0.5, 1.2], scale: [1, 1.2, 0.6] }),
+    ball(0.4, S.leaf, { at: [1.2, 2.2, 1.35], scale: [1, 1.5, 0.5] }),
+    ball(0.35, S.moss, { at: [-1.3, 3.4, 1.35], scale: [1, 1.4, 0.5] }),
+    ...torch(-1.2, 1.1, 1.5),
+    ...torch(1.2, 1.1, 1.5),
+    gem(0.5, S.stoneDark, { at: [1.7, 0.3, 1.6] }),
   ],
   watchtower: () => [
-    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => cyl(0.2, 0.28, 4.6, 5, C.wood, { at: [x * 1.1, 2.3, z * 1.1] }))),
-    box(3.0, 0.3, 3.0, C.woodDark, { at: [0, 4.6, 0] }),
-    box(2.6, 1.0, 0.2, C.wood, { at: [0, 5.2, 1.4] }),
-    box(2.6, 1.0, 0.2, C.wood, { at: [0, 5.2, -1.4] }),
-    cone(2.1, 1.7, 4, C.ice, { at: [0, 6.7, 0], rot: [0, Math.PI / 4, 0] }),
-    cone(0.45, 1.6, 5, C.iceDeep, { at: [1.6, 0.8, 1.6] }),
+    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => cyl(0.2, 0.28, 4.6, 5, S.wood, { at: [x * 1.1, 2.3, z * 1.1] }))),
+    ...[-1, 1].map((x) => box(0.08, 3.0, 0.08, S.woodDark, { at: [x * 1.1, 2.0, 0], rot: [1.2, 0, 0] })),
+    ...[-1, 1].map((z) => box(0.08, 3.0, 0.08, S.woodDark, { at: [0, 2.0, z * 1.1], rot: [0, 0, 1.2] })),
+    box(3.0, 0.3, 3.0, S.woodDark, { at: [0, 4.6, 0] }),
+    box(3.0, 0.12, 3.0, S.snow, { at: [0, 4.82, 0] }),
+    box(2.6, 1.0, 0.2, S.wood, { at: [0, 5.2, 1.4] }),
+    box(2.6, 1.0, 0.2, S.wood, { at: [0, 5.2, -1.4] }),
+    box(0.2, 1.0, 2.6, S.wood, { at: [-1.4, 5.2, 0] }),
+    cone(2.2, 1.7, 4, S.ice, { at: [0, 6.7, 0], rot: [0, Math.PI / 4, 0] }),
+    cone(2.35, 0.5, 4, S.snow, { at: [0, 6.0, 0], rot: [0, Math.PI / 4, 0] }),
+    ...[0, 1, 2, 3, 4, 5].map((i) => cone(0.1, 0.7, 4, S.frost, { at: [-1.3 + i * 0.52, 5.55, 1.55], rot: [Math.PI, 0, 0] })),
+    cyl(0.03, 0.03, 0.5, 4, S.ironDark, { at: [0, 5.2, 0] }),
+    bead(0.22, S.lanternGlow, [0, 4.9, 0]),
+    cyl(0.03, 0.03, 1.1, 4, S.woodDark, { at: [1.45, 5.6, 1.45] }),
+    box(0.55, 0.32, 0.03, S.banner, { at: [1.75, 6.0, 1.45] }),
+    ...[0, 1, 2, 3, 4, 5].map((i) => box(0.9, 0.07, 0.06, S.wood, { at: [-1.1, 0.6 + i * 0.6, 1.4], rot: [0, 0, 0] })),
+    cone(0.45, 1.6, 5, S.iceDeep, { at: [1.6, 0.8, 1.6] }),
+    cone(0.3, 1.0, 5, S.ice, { at: [-1.7, 0.5, -1.6] }),
   ],
   burntGate: () => [
-    box(1.6, 6.0, 1.6, C.char, { at: [-2.0, 3.0, 0] }),
-    box(1.6, 4.4, 1.6, C.ash, { at: [2.0, 2.2, 0] }),
-    box(1.3, 0.8, 1.3, C.char, { at: [-2.0, 6.3, 0.1], rot: [0, 0.3, 0] }),
-    box(3.2, 0.8, 1.2, C.char, { at: [-0.4, 5.2, 0], rot: [0, 0, 0.18] }),
-    gem(0.35, C.ember, { at: [-2.0, 3.0, 0.9] }),
-    gem(0.3, C.ember, { at: [2.0, 1.4, 0.9] }),
-    gem(0.9, C.stoneDark, { at: [0.4, 0.5, 1.0] }),
+    box(1.6, 6.0, 1.6, S.char, { at: [-2.0, 3.0, 0] }),
+    box(1.6, 4.4, 1.6, S.ash, { at: [2.0, 2.2, 0] }),
+    ...[-2.6, -2.0, -1.4].map((x) => box(0.4, 0.5, 1.7, S.char, { at: [x, 6.25, 0] })),
+    ...[1.4, 2.0, 2.6].map((x, i) => box(0.4, 0.5, 1.7, S.ash, { at: [x, 4.65 + (i % 2) * 0.2, 0] })),
+    box(1.3, 0.8, 1.3, S.char, { at: [-2.0, 6.3, 0.1], rot: [0, 0.3, 0] }),
+    box(3.2, 0.8, 1.2, S.char, { at: [-0.4, 5.2, 0], rot: [0, 0, 0.18] }),
+    ...[-0.9, 0, 0.9].map((x) => box(0.12, 2.4, 0.12, S.ironDark, { at: [x - 0.2, 3.7, 0.2] })),
+    box(2.0, 0.1, 0.1, S.ironDark, { at: [-0.2, 3.3, 0.2] }),
+    box(0.2, 0.9, 0.12, S.ironDark, { at: [1.1, 2.1, 0.5], rot: [0, 0, 0.4] }),
+    box(0.3, 0.7, 0.1, S.crack, { at: [-2.0, 3.6, 0.85] }),
+    box(0.3, 0.7, 0.1, S.crack, { at: [2.0, 2.6, 0.85] }),
+    gem(0.35, S.ember, { at: [-2.0, 2.2, 0.9] }),
+    gem(0.3, S.ember, { at: [2.0, 1.4, 0.9] }),
+    gem(0.9, S.stoneDark, { at: [0.4, 0.5, 1.0] }),
+    gem(0.5, S.char, { at: [-0.8, 0.3, 1.4] }),
+    box(0.5, 1.2, 0.04, S.banner, { at: [-2.0, 4.6, 0.84], rot: [0, 0, 0.06] }),
+    ...torch(-1.0, 1.0, 1.1),
+    ...torch(1.0, 1.0, 1.1),
   ],
 }
 

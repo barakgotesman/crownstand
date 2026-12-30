@@ -9,7 +9,7 @@ import { MapRig } from '@/game/rendering/mapRig'
 
 /** Budget for one prop; landmarks are single large pieces and get more room. */
 const PROP_TRIANGLES = 300
-const LANDMARK_TRIANGLES = 800
+const LANDMARK_TRIANGLES = 1200
 
 describe('world models', () => {
   const kinds = BIOME_IDS.flatMap((id) => BIOMES[id].obstacles.map((o) => o.kind)) as ObstacleKind[]
