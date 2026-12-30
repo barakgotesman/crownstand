@@ -34,6 +34,7 @@ describe('HealthBars', () => {
 
   it('draws nothing for a healthy warband with no enemy nearby', () => {
     const state = createMatch({ seed: 2, playerClass: 'shieldman' })
+    state.creatures = []
     for (const warband of state.warbands) if (!warband.isPlayer) warband.leader = { x: 500, z: 500 }
     for (const warband of state.warbands) for (const unit of warband.units) if (!warband.isPlayer) unit.pos = { x: 500, z: 500 }
     const rig = new HealthBars()
@@ -44,6 +45,7 @@ describe('HealthBars', () => {
 
   it('draws a bar for a hurt unit of the player and for an enemy standing near', () => {
     const state = createMatch({ seed: 2, playerClass: 'shieldman' })
+    state.creatures = []
     const player = state.warbands.find((w) => w.isPlayer)
     const enemy = state.warbands.find((w) => !w.isPlayer)
     const mine = player?.units[0]
@@ -64,6 +66,30 @@ describe('HealthBars', () => {
     if (!player) throw new Error('no player')
     player.routed = true
     const rig = new HealthBars()
+    rig.draw(state, 0, facing)
+    expect(drawn(rig)).toBe(0)
+    rig.dispose()
+  })
+})
+
+describe('HealthBars over wild creatures', () => {
+  const facing = new Quaternion()
+  const drawn = (rig: HealthBars): number => (rig.group.children[0] as InstancedMesh).count
+
+  it('shows a bar for a creature near the player and none for one far away', () => {
+    const state = createMatch({ seed: 2, playerClass: 'shieldman' })
+    const player = state.warbands.find((w) => w.isPlayer)
+    const creature = state.creatures[0]
+    if (!player || !creature) throw new Error('missing player or creature')
+    for (const warband of state.warbands) if (!warband.isPlayer) for (const unit of warband.units) unit.pos = { x: 500, z: 500 }
+    for (const other of state.creatures) other.pos = { x: 500, z: 500 }
+    const rig = new HealthBars()
+
+    creature.pos = { x: player.leader.x + 5, z: player.leader.z }
+    rig.draw(state, 0, facing)
+    expect(drawn(rig)).toBe(1)
+
+    creature.pos = { x: player.leader.x + NEAR_ENEMY + 5, z: player.leader.z }
     rig.draw(state, 0, facing)
     expect(drawn(rig)).toBe(0)
     rig.dispose()

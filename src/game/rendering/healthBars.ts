@@ -1,4 +1,5 @@
 import { Group, InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, Color, type BufferGeometry } from 'three'
+import type { CreatureKind } from '../config/match'
 import type { GameState } from '../engine/types'
 import { UI_COLORS } from '@/styles/tokens'
 
@@ -12,6 +13,16 @@ const BAR_LIFT = 2.9
 /** A Knight stands 1.4 times taller and wears a floating crown, so its bar rides higher. */
 const KNIGHT_SCALE = 1.4
 const KNIGHT_LIFT = 3.4
+/** Bar width and height above the ground for each wild creature, matched to how big it stands. */
+const CREATURE_BAR: Record<CreatureKind, { width: number; lift: number }> = {
+  imp: { width: 1.1, lift: 1.9 },
+  fieldWolf: { width: 1.3, lift: 2.0 },
+  rimeWolf: { width: 1.3, lift: 2.0 },
+  cinderHound: { width: 1.3, lift: 2.0 },
+  mireWight: { width: 1.7, lift: 3.4 },
+  boar: { width: 2.0, lift: 3.1 },
+  frostTroll: { width: 2.4, lift: 4.6 },
+}
 /** Most bars at once; one per unit the engine allows. */
 const CAPACITY = 96
 
@@ -72,7 +83,7 @@ export class HealthBars {
   }
 
   /**
-   * Places a bar over each unit that should show one.
+   * Places a bar over each unit and wild creature that should show one.
    * @param state - Match state.
    * @param alpha - Progress between the last two steps (0 to 1).
    * @param facing - The camera's orientation, so the bars turn to face it.
@@ -96,15 +107,20 @@ export class HealthBars {
           const z = MathUtils.lerp(unit.prev.z, unit.pos.z, alpha)
           const y = unit.knight ? KNIGHT_LIFT * size : BAR_LIFT
 
-          position.set(x, y, z)
-          this.backs.setMatrixAt(count, matrix.compose(position, facing, scale.set(width + 0.1, BAR_HEIGHT + 0.08, 1)))
-          // The fill shrinks toward the left edge as health drops.
-          const filled = Math.max(width * ratio, 0.02)
-          position.set(x, y, z).addScaledVector(right, -(width - filled) / 2)
-          this.fills.setMatrixAt(count, matrix.compose(position, facing, scale.set(filled, BAR_HEIGHT, 1)))
-          this.fills.setColorAt(count, tint.set(barColor(warband.isPlayer, ratio)))
+          this.place(count, x, y, z, width, ratio, facing, warband.isPlayer)
           count++
         }
+      }
+      // Wild creatures are enemies too: their bar shows only while the player is near them.
+      for (const creature of state.creatures) {
+        if (count >= CAPACITY) break
+        const ratio = MathUtils.clamp(creature.hp / creature.maxHp, 0, 1)
+        if (!barVisible(false, ratio, Math.hypot(creature.pos.x - player.leader.x, creature.pos.z - player.leader.z))) continue
+        const { width, lift } = CREATURE_BAR[creature.kind]
+        const x = MathUtils.lerp(creature.prev.x, creature.pos.x, alpha)
+        const z = MathUtils.lerp(creature.prev.z, creature.pos.z, alpha)
+        this.place(count, x, lift, z, width, ratio, facing, false)
+        count++
       }
     }
     for (const mesh of [this.backs, this.fills]) {
@@ -112,6 +128,26 @@ export class HealthBars {
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
+  }
+
+  /**
+   * Writes one bar: a dark back with a fill that shrinks toward the left as health drops.
+   * @param index - Instance slot.
+   * @param x - Ground x of the thing the bar floats over.
+   * @param y - Height of the bar.
+   * @param z - Ground z.
+   * @param width - Full width of the bar.
+   * @param ratio - Health as a fraction of its maximum.
+   * @param facing - The camera's orientation.
+   * @param own - Whether it belongs to the player, which picks the color.
+   */
+  private place(index: number, x: number, y: number, z: number, width: number, ratio: number, facing: Quaternion, own: boolean): void {
+    position.set(x, y, z)
+    this.backs.setMatrixAt(index, matrix.compose(position, facing, scale.set(width + 0.1, BAR_HEIGHT + 0.08, 1)))
+    const filled = Math.max(width * ratio, 0.02)
+    position.set(x, y, z).addScaledVector(right, -(width - filled) / 2)
+    this.fills.setMatrixAt(index, matrix.compose(position, facing, scale.set(filled, BAR_HEIGHT, 1)))
+    this.fills.setColorAt(index, tint.set(barColor(own, ratio)))
   }
 
   /** Frees the geometry and materials the bars created. */
