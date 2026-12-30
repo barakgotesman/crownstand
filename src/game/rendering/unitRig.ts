@@ -3,6 +3,7 @@ import {
   CylinderGeometry,
   Group,
   InstancedMesh,
+  Euler,
   Matrix4,
   MathUtils,
   MeshStandardMaterial,
@@ -10,11 +11,14 @@ import {
   Vector3,
   type BufferGeometry,
 } from 'three'
-import { CLASS_IDS, type ClassId } from '../config/classes'
-import type { GameState, Unit } from '../engine/types'
+import { CLASS_IDS, statsFor, type ClassId } from '../config/classes'
+import { MATCH } from '../config/match'
+import type { GameState, Unit, Warband } from '../engine/types'
 import { buildUnitModel } from './models'
+import type { Vec3 } from './models/kit'
 import type { ModelPart, UnitModel } from './models/types'
 import { PLAYER_RING_COLOR, WARBAND_COLORS } from './palette'
+import { ATTACK_DURATION, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
 
 /** Most units the engine allows on the field at once; every instanced mesh is sized for it. */
 export const UNIT_CAPACITY = 96
@@ -48,6 +52,34 @@ const position = new Vector3()
 const scale = new Vector3()
 const turn = new Quaternion()
 const UP = new Vector3(0, 1, 0)
+const unitMatrix = new Matrix4()
+const posed = new Matrix4()
+const PART_ORDER = ['torso', 'head', 'weapon', 'offhand'] as const
+const spin = new Euler()
+const pivoted = new Vector3()
+const motion: Motion = { y: 0, z: 0, rx: 0, rz: 0 }
+const pose: Pose = { y: 0, z: 0, rx: 0, rz: 0, ry: 0 }
+const context: PoseContext = { t: 0, moving: false, marching: false, attack: -1 }
+
+/** Waist height the whole figure leans around. */
+const WAIST: Vec3 = [0, 0.4, 0]
+/** Speed in units per second above which a unit counts as walking. */
+const WALK_SPEED = 0.6
+
+/**
+ * Sets `out` to a rotation about `pivot` followed by a shift, so a part swings from its joint.
+ * @param out - Matrix to write.
+ * @param pivot - Point the rotation turns around.
+ * @param shift - Extra offset along y and z.
+ * @param rx - Rotation about x in radians.
+ * @param ry - Rotation about y in radians.
+ * @param rz - Rotation about z in radians.
+ */
+function aboutPivot(out: Matrix4, pivot: Vec3, shift: { y: number; z: number }, rx: number, ry: number, rz: number): Matrix4 {
+  out.makeRotationFromEuler(spin.set(rx, ry, rz))
+  pivoted.set(pivot[0], pivot[1], pivot[2]).applyMatrix4(out)
+  return out.setPosition(pivot[0] - pivoted.x, pivot[1] - pivoted.y + shift.y, pivot[2] - pivoted.z + shift.z)
+}
 
 /**
  * Creates an instanced mesh for a geometry, sized for a full field.
@@ -132,6 +164,7 @@ export class UnitRig {
         const heading = this.headingOf(unit, delta)
         const size = unit.knight ? KNIGHT_SCALE : 1
         root.compose(position.set(x, BASE_TOP, z), turn.setFromAxisAngle(UP, heading), scale.set(size, size, size))
+        this.describe(state, alpha, warband, unit)
         this.drawUnit(unit, root, color, counts[unit.classId])
 
         partMatrix.makeScale(size * 1.1, 1, size * 1.1).setPosition(x, BASE_TOP / 2, z)
@@ -153,18 +186,57 @@ export class UnitRig {
     for (const id of this.headings.keys()) if (!seen.has(id)) this.headings.delete(id)
   }
 
+  /** Fills the shared pose context: how fast the unit walks and how far into an attack it is. */
+  private describe(state: GameState, alpha: number, warband: Warband, unit: Unit): void {
+    const speed = Math.hypot(unit.pos.x - unit.prev.x, unit.pos.z - unit.prev.z) / MATCH.dt
+    context.t = state.time + alpha * MATCH.dt + unit.id * 1.7
+    context.moving = speed > WALK_SPEED
+    context.marching = context.moving && warband.marching
+    context.attack = -1
+    if (context.moving) return
+    // The cooldown restarts at its full length on every attack, so the time since the last one is its complement.
+    const age = statsFor(unit.classId, warband.ranks[unit.classId], unit.knight).cooldown - unit.cooldown + alpha * MATCH.dt
+    if (age >= 0 && age < ATTACK_DURATION) context.attack = age / ATTACK_DURATION
+  }
+
   /** Writes every part of one unit into the next free instance of its class meshes. */
   private drawUnit(unit: Unit, unitRoot: Matrix4, color: string, count: { all: number; knights: number }): void {
     const meshes = this.classes[unit.classId]
+    const { classId } = unit
     const i = count.all++
-    for (const part of [meshes.torso, meshes.head, meshes.weapon, meshes.offhand]) {
-      part.solid.setMatrixAt(i, unitRoot)
-      if (part.team) {
-        part.team.setMatrixAt(i, unitRoot)
-        part.team.setColorAt(i, tint.set(color))
-      }
+    bodyMotion(classId, context, motion)
+    aboutPivot(partMatrix, WAIST, motion, motion.rx, 0, motion.rz)
+    unitMatrix.multiplyMatrices(unitRoot, partMatrix)
+
+    const parts = { torso: meshes.torso, head: meshes.head, weapon: meshes.weapon, offhand: meshes.offhand }
+    for (const name of PART_ORDER) {
+      const part = parts[name]
+      this.place(classId, name, unitMatrix, i, part, color)
     }
-    if (unit.knight) meshes.knight.solid.setMatrixAt(count.knights++, unitRoot)
+    if (unit.knight) {
+      const { follows } = meshes.model.knight
+      this.place(classId, follows, unitMatrix, count.knights++, meshes.knight, color, meshes.model.knight.pivot)
+    }
+  }
+
+  /** Poses one part about its pivot and writes it, with its team color, to an instance slot. */
+  private place(
+    classId: ClassId,
+    name: (typeof PART_ORDER)[number],
+    base: Matrix4,
+    index: number,
+    meshes: PartMeshes,
+    color: string,
+    pivot: Vec3 = this.classes[classId].model.parts[name].pivot,
+  ): void {
+    partPose(classId, name, context, pose)
+    aboutPivot(posed, pivot, pose, pose.rx, pose.ry, pose.rz)
+    posed.premultiply(base)
+    meshes.solid.setMatrixAt(index, posed)
+    if (meshes.team) {
+      meshes.team.setMatrixAt(index, posed)
+      meshes.team.setColorAt(index, tint.set(color))
+    }
   }
 
   /** Turns a unit toward where it is walking and returns its heading in radians. */
