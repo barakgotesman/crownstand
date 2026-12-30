@@ -81,3 +81,27 @@ export function buildBoarHead(): BufferGeometry {
     cone(0.14, 0.3, 4, C.boarMane, { at: [0.4, 1.5, 1.2] }),
   ])
 }
+
+/** An arrow in flight, pointing along +z. */
+export function buildArrow(): BufferGeometry {
+  const along: [number, number, number] = [Math.PI / 2, 0, 0]
+  return merge([
+    cyl(0.03, 0.03, 1.2, 4, C.wood, { rot: along }),
+    cone(0.08, 0.22, 4, C.iron, { at: [0, 0, 0.7], rot: along }),
+    box(0.02, 0.14, 0.2, C.feather, { at: [0, 0, -0.52] }),
+  ])
+}
+
+/** The Alchemist's flask in flight: a corked bottle of red fire. */
+export function buildFlask(): BufferGeometry {
+  return merge([
+    ball(0.2, C.potionRed),
+    cyl(0.07, 0.07, 0.2, 5, C.glass, { at: [0, 0.24, 0] }),
+    cyl(0.08, 0.08, 0.07, 5, C.leather, { at: [0, 0.38, 0] }),
+  ])
+}
+
+/** A white faceted spark; its color comes from the instance, so it serves blows, bursts and healing motes. */
+export function buildSpark(): BufferGeometry {
+  return merge([gem(0.22, '#ffffff'), gem(0.14, '#ffffff', { rot: [0.8, 0.6, 0] })])
+}

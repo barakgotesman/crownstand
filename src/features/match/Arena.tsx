@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { MathUtils, type InstancedMesh, type Mesh } from 'three'
-import { ProjectilePool, CAPACITY } from '@/game/rendering/arenaView'
+import { MathUtils, type Mesh } from 'three'
+import { EffectsRig } from '@/game/rendering/effectsRig'
 import { PropRig } from '@/game/rendering/propRig'
 import type { GameEvent } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
@@ -22,9 +22,8 @@ interface ArenaProps {
  * @param props - The running match and an optional event listener.
  */
 export function Arena({ controller, onEvents }: ArenaProps) {
-  const boltRef = useRef<InstancedMesh>(null)
   const tideRef = useRef<Mesh>(null)
-  const bolts = useMemo(() => new ProjectilePool(), [])
+  const effects = useMemo(() => new EffectsRig(), [])
   const units = useMemo(() => new UnitRig(), [])
   const props = useMemo(() => new PropRig(), [])
   const camera = useThree((s) => s.camera)
@@ -42,22 +41,21 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     () => () => {
       units.dispose()
       props.dispose()
+      effects.dispose()
     },
-    [units, props],
+    [units, props, effects],
   )
 
   useFrame(({ camera: view }, delta) => {
     const events = controller.advance(delta)
     onEvents?.(events)
-    bolts.spawn(events)
-
-    const projectiles = boltRef.current
-    if (!projectiles) return
+    units.observe(events)
+    effects.spawn(events)
 
     const { state, alpha } = controller
     units.draw(state, alpha, delta)
     props.draw(state, alpha, delta)
-    bolts.update(delta, projectiles)
+    effects.update(delta)
 
     const tide = tideRef.current
     if (tide) {
@@ -104,11 +102,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
 
       <primitive object={units.group} />
       <primitive object={props.group} />
-
-      <instancedMesh ref={boltRef} args={[undefined, undefined, CAPACITY.projectiles]} frustumCulled={false}>
-        <sphereGeometry args={[0.18, 6, 5]} />
-        <meshBasicMaterial />
-      </instancedMesh>
+      <primitive object={effects.group} />
     </>
   )
 }

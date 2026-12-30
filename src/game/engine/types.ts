@@ -84,7 +84,7 @@ export type GameEvent =
   | { type: 'knighted'; warbandId: number; classId: ClassId }
   | { type: 'attack'; warbandId: number | null; classId: ClassId | CreatureKind; from: Vec2; to: Vec2 }
   | { type: 'heal'; warbandId: number; from: Vec2; to: Vec2 }
-  | { type: 'unitDied'; warbandId: number; at: Vec2 }
+  | { type: 'unitDied'; warbandId: number; unitId: number; classId: ClassId; knight: boolean; at: Vec2 }
   | { type: 'creatureDied'; kind: CreatureKind; at: Vec2 }
   | { type: 'coinCollected'; warbandId: number; value: number }
   | { type: 'warbandRouted'; warbandId: number; placement: number }

@@ -99,7 +99,14 @@ export function removeDead(state: GameState): void {
     for (const unit of fallen) {
       const value = unit.knight ? MATCH.knightDropValue : MATCH.unitDropValue
       state.coins.push({ id: state.nextId++, pos: { ...unit.pos }, value })
-      state.events.push({ type: 'unitDied', warbandId: warband.id, at: { ...unit.pos } })
+      state.events.push({
+        type: 'unitDied',
+        warbandId: warband.id,
+        unitId: unit.id,
+        classId: unit.classId,
+        knight: unit.knight,
+        at: { ...unit.pos },
+      })
     }
     if (fallen.length > 0) warband.units = warband.units.filter((u) => u.hp > 0)
   }

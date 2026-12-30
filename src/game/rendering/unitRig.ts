@@ -11,7 +11,7 @@ import {
 } from 'three'
 import { CLASS_IDS, statsFor, type ClassId } from '../config/classes'
 import { MATCH } from '../config/match'
-import type { GameState, Unit, Warband } from '../engine/types'
+import type { GameEvent, GameState, Unit, Warband } from '../engine/types'
 import { buildUnitModel } from './models'
 import {
   BANNER_AT,
@@ -33,8 +33,15 @@ import { PLAYER_RING_COLOR, WARBAND_COLORS } from './palette'
 import { aboutPivot } from './pivot'
 import { ATTACK_DURATION, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
 
-/** Most units the engine allows on the field at once; every instanced mesh is sized for it. */
+/** Most units the engine allows on the field at once. */
 export const UNIT_CAPACITY = 96
+/** Fallen figures that can lie toppling at once, on top of the living. */
+const GHOST_LIMIT = 12
+/** Seconds a fallen figure takes to tip over, and the moment it starts to shrink away. */
+const TOPPLE_SECONDS = 0.45
+const GHOST_LIFE = 1
+/** Class meshes have room for the living and the toppling. */
+const CLASS_CAPACITY = UNIT_CAPACITY + GHOST_LIMIT
 
 /** Scale of a Knight relative to a plain unit. */
 const KNIGHT_SCALE = 1.4
@@ -54,6 +61,17 @@ const PLAYER_RING_SCALE = 1.12
 
 const PART_NAMES = ['torso', 'head', 'weapon', 'offhand'] as const
 type PartKey = (typeof PART_NAMES)[number]
+
+/** A unit that has just fallen, shown tipping over like a toy figure before it vanishes. */
+interface Ghost {
+  classId: ClassId
+  knight: boolean
+  x: number
+  z: number
+  heading: number
+  color: string
+  age: number
+}
 
 /** The instanced meshes that draw one part for every unit of a class. */
 interface PartMeshes {
@@ -131,6 +149,7 @@ export class UnitRig {
   private readonly cloths: InstancedMesh[]
   private readonly emblems: InstancedMesh[]
   private readonly headings = new Map<number, number>()
+  private ghosts: Ghost[] = []
 
   constructor() {
     for (const classId of CLASS_IDS) {
@@ -170,7 +189,30 @@ export class UnitRig {
 
   /** Builds the meshes of a model part. */
   private part(part: ModelPart): PartMeshes {
-    return { solid: this.mesh(part.solid), team: part.team ? this.mesh(part.team) : undefined }
+    return {
+      solid: this.mesh(part.solid, CLASS_CAPACITY),
+      team: part.team ? this.mesh(part.team, CLASS_CAPACITY) : undefined,
+    }
+  }
+
+  /**
+   * Starts a topple for every unit that fell this frame. Call it before `draw`, while the
+   * unit's heading is still remembered.
+   * @param events - Events the engine emitted.
+   */
+  observe(events: readonly GameEvent[]): void {
+    for (const event of events) {
+      if (event.type !== 'unitDied' || this.ghosts.length >= GHOST_LIMIT) continue
+      this.ghosts.push({
+        classId: event.classId,
+        knight: event.knight,
+        x: event.at.x,
+        z: event.at.z,
+        heading: this.headings.get(event.unitId) ?? 0,
+        color: WARBAND_COLORS[event.warbandId % WARBAND_COLORS.length] ?? '#ffffff',
+        age: 0,
+      })
+    }
   }
 
   /**
@@ -211,11 +253,13 @@ export class UnitRig {
           turn.setFromAxisAngle(UP, this.headingOf(unit, delta)),
           scale.set(size, size, size),
         )
-        this.drawFigure(unit, warband, root, color, tally)
+        this.drawFigure(unit.classId, unit.knight, warband.ranks[unit.classId], root, color, tally)
         this.drawBase(unit, warband, x, z, size, color, tally)
         if (unit.knight) this.drawCrown(x, z, size, tally)
       }
     }
+
+    this.drawGhosts(delta, tally)
 
     for (const classId of CLASS_IDS) {
       const meshes = this.classes[classId]
@@ -251,23 +295,43 @@ export class UnitRig {
     if (age >= 0 && age < ATTACK_DURATION) context.attack = age / ATTACK_DURATION
   }
 
-  /** Writes every part of one unit, and its rank and Knight extras, into the next free instances. */
-  private drawFigure(unit: Unit, warband: Warband, root: Matrix4, color: string, tally: Tally): void {
-    const meshes = this.classes[unit.classId]
-    const counts = tally.classes[unit.classId]
+  /** Tips each fallen figure over backward, then shrinks it away. */
+  private drawGhosts(delta: number, tally: Tally): void {
+    this.ghosts = this.ghosts.filter((ghost) => (ghost.age += delta) < GHOST_LIFE)
+    context.moving = false
+    context.marching = false
+    context.attack = -1
+    for (const ghost of this.ghosts) {
+      const fall = MathUtils.smoothstep(ghost.age / TOPPLE_SECONDS, 0, 1) * (Math.PI / 2)
+      const shrink = 1 - MathUtils.smoothstep(ghost.age, TOPPLE_SECONDS + 0.2, GHOST_LIFE)
+      const size = (ghost.knight ? KNIGHT_SCALE : 1) * Math.max(shrink, 0.01)
+      context.t = ghost.age
+      // Tip about the feet: turn to the figure's heading, then lean back.
+      turn.setFromAxisAngle(UP, ghost.heading)
+      rootMatrix.compose(position.set(ghost.x, 0, ghost.z), turn, scale.set(size, size, size))
+      matrix.makeRotationX(-fall)
+      rootMatrix.multiply(matrix)
+      this.drawFigure(ghost.classId, ghost.knight, 1, rootMatrix, ghost.color, tally)
+    }
+  }
+
+  /** Writes every part of one figure, and its rank and Knight extras, into the next free instances. */
+  private drawFigure(classId: ClassId, knight: boolean, rank: number, root: Matrix4, color: string, tally: Tally): void {
+    const meshes = this.classes[classId]
+    const counts = tally.classes[classId]
     const index = counts.all++
 
-    bodyMotion(unit.classId, context, motion)
+    bodyMotion(classId, context, motion)
     aboutPivot(matrix, WAIST, motion, motion.rx, 0, motion.rz)
     unitMatrix.multiplyMatrices(root, matrix)
 
-    for (const name of PART_NAMES) this.place(unit.classId, name, index, meshes.parts[name], color)
-    if (unit.knight) {
+    for (const name of PART_NAMES) this.place(classId, name, index, meshes.parts[name], color)
+    if (knight) {
       const knightIndex = counts.knights++
-      this.place(unit.classId, meshes.model.knight.follows, knightIndex, meshes.gear, color)
-      this.place(unit.classId, 'torso', knightIndex, meshes.mantle, color)
+      this.place(classId, meshes.model.knight.follows, knightIndex, meshes.gear, color)
+      this.place(classId, 'torso', knightIndex, meshes.mantle, color)
     }
-    if (warband.ranks[unit.classId] >= PAULDRON_RANK) {
+    if (rank >= PAULDRON_RANK) {
       const [x, y, z] = meshes.model.shoulder
       matrix.makeTranslation(x, y, z).premultiply(unitMatrix)
       this.pauldrons.setMatrixAt(tally.pauldrons++, matrix)
