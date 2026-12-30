@@ -11,7 +11,7 @@ import {
 } from 'three'
 import { CLASS_IDS, statsFor, type ClassId } from '../config/classes'
 import { MATCH } from '../config/match'
-import type { GameEvent, GameState, Unit, Warband } from '../engine/types'
+import type { GameEvent, GameState, Unit, Vec2, Warband } from '../engine/types'
 import { buildUnitModel } from './models'
 import {
   BANNER_AT,
@@ -46,6 +46,12 @@ const CLASS_CAPACITY = UNIT_CAPACITY + GHOST_LIMIT
 const KNIGHT_SCALE = 1.4
 /** How quickly a unit turns toward where it walks; higher is snappier. */
 const TURN_RATE = 12
+/** How quickly a unit turns to face the foe it is fighting; faster than walking, so a blow lands where it points. */
+const FACE_RATE = 22
+/** Seconds a unit reels from a blow, how far it is knocked back and how far it leans back. */
+const HIT_SECONDS = 0.28
+const HIT_KNOCKBACK = 0.3
+const HIT_LEAN = 0.4
 /** Point the whole figure leans, twists and squashes around: low, near the feet, so the base stays put. */
 const WAIST: Vec3 = [0, 0.3, 0]
 /** Speed in units per second above which a unit counts as walking. */
@@ -170,6 +176,8 @@ export class UnitRig {
   private readonly cloths: InstancedMesh[]
   private readonly emblems: InstancedMesh[]
   private readonly headings = new Map<number, number>()
+  /** Units that were just hit, with the way the blow pushed them. */
+  private readonly hits = new Map<number, { age: number; dx: number; dz: number }>()
   private readonly anims = new Map<number, UnitAnim>()
   private ghosts: Ghost[] = []
 
@@ -218,6 +226,13 @@ export class UnitRig {
     }
   }
 
+  /** Remembers that a unit was struck, and which way the blow pushed it: away from the attacker. */
+  private recordHit(unitId: number, from: Vec2, to: Vec2): void {
+    const length = Math.hypot(to.x - from.x, to.z - from.z)
+    if (length < 1e-6) return
+    this.hits.set(unitId, { age: 0, dx: (to.x - from.x) / length, dz: (to.z - from.z) / length })
+  }
+
   /**
    * Starts a topple for every unit that fell this frame. Call it before `draw`, while the
    * unit's heading is still remembered.
@@ -225,6 +240,7 @@ export class UnitRig {
    */
   observe(events: readonly GameEvent[]): void {
     for (const event of events) {
+      if (event.type === 'attack' && event.targetUnitId !== undefined) this.recordHit(event.targetUnitId, event.from, event.to)
       if (event.type !== 'unitDied' || this.ghosts.length >= GHOST_LIMIT) continue
       this.ghosts.push({
         classId: event.classId,
@@ -271,12 +287,13 @@ export class UnitRig {
         const z = MathUtils.lerp(unit.prev.z, unit.pos.z, alpha)
         const size = unit.knight ? KNIGHT_SCALE : 1
         this.describe(state, alpha, warband, unit, delta)
+        const reel = this.reelOf(unit.id, delta)
         const root = rootMatrix.compose(
-          position.set(x, BASE_HEIGHT * size, z),
+          position.set(x + (this.hits.get(unit.id)?.dx ?? 0) * reel * HIT_KNOCKBACK, BASE_HEIGHT * size, z + (this.hits.get(unit.id)?.dz ?? 0) * reel * HIT_KNOCKBACK),
           turn.setFromAxisAngle(UP, this.headingOf(unit, delta)),
           scale.set(size, size, size),
         )
-        this.drawFigure(unit.classId, unit.knight, warband.ranks[unit.classId], root, color, tally)
+        this.drawFigure(unit.classId, unit.knight, warband.ranks[unit.classId], root, color, tally, reel)
         this.drawBase(unit, warband, x, z, size, color, tally)
         if (unit.knight) this.drawCrown(x, z, size, tally)
       }
@@ -373,12 +390,14 @@ export class UnitRig {
   }
 
   /** Writes every part of one figure, and its rank and Knight extras, into the next free instances. */
-  private drawFigure(classId: ClassId, knight: boolean, rank: number, root: Matrix4, color: string, tally: Tally): void {
+  private drawFigure(classId: ClassId, knight: boolean, rank: number, root: Matrix4, color: string, tally: Tally, reel = 0): void {
     const meshes = this.classes[classId]
     const counts = tally.classes[classId]
     const index = counts.all++
 
     bodyMotion(classId, context, motion)
+    // A blow rocks the figure back on its heels; it settles as the reel fades.
+    motion.rx -= HIT_LEAN * reel
     aboutPivotSquashed(matrix, WAIST, motion, motion.rx, motion.ry, motion.rz, motion.sy)
     unitMatrix.multiplyMatrices(root, matrix)
 
@@ -449,18 +468,49 @@ export class UnitRig {
     this.crowns.setMatrixAt(tally.crowns++, matrix)
   }
 
-  /** Turns a unit toward where it is walking and returns its heading in radians. */
+  /**
+   * Turns a unit and returns its heading in radians. While it fights it faces its foe, so shield
+   * bashes, arrows and flasks visibly go where the unit points; otherwise it faces where it walks.
+   */
   private headingOf(unit: Unit, delta: number): number {
-    const dx = unit.pos.x - unit.prev.x
-    const dz = unit.pos.z - unit.prev.z
     let heading = this.headings.get(unit.id) ?? Math.atan2(-unit.pos.x, -unit.pos.z)
-    if (Math.hypot(dx, dz) > 1e-4) {
-      const target = Math.atan2(dx, dz)
-      const diff = Math.atan2(Math.sin(target - heading), Math.cos(target - heading))
-      heading += diff * (1 - Math.exp(-delta * TURN_RATE))
+    const foe = unit.target
+    const dx = foe ? foe.x - unit.pos.x : unit.pos.x - unit.prev.x
+    const dz = foe ? foe.z - unit.pos.z : unit.pos.z - unit.prev.z
+    if (Math.hypot(dx, dz) > (foe ? 1e-3 : 1e-4)) {
+      const aim = Math.atan2(dx, dz)
+      const diff = Math.atan2(Math.sin(aim - heading), Math.cos(aim - heading))
+      heading += diff * (1 - Math.exp(-delta * (foe ? FACE_RATE : TURN_RATE)))
     }
     this.headings.set(unit.id, heading)
     return heading
+  }
+
+  /**
+   * Which way a unit faces right now, in radians (0 looks along +z, positive turns toward +x).
+   * The stored heading keeps turning past a full circle, so it is wrapped into -pi to pi here.
+   * @param unitId - Unit to ask about.
+   * @returns The heading, or undefined for a unit that has not been drawn yet.
+   */
+  facingOf(unitId: number): number | undefined {
+    const heading = this.headings.get(unitId)
+    return heading === undefined ? undefined : Math.atan2(Math.sin(heading), Math.cos(heading))
+  }
+
+  /**
+   * Ages the reel of a unit that was hit and says how much of it is left, from 1 right after the
+   * blow to 0 when it has passed.
+   */
+  private reelOf(unitId: number, delta: number): number {
+    const hit = this.hits.get(unitId)
+    if (!hit) return 0
+    hit.age += delta
+    if (hit.age >= HIT_SECONDS) {
+      this.hits.delete(unitId)
+      return 0
+    }
+    const left = 1 - hit.age / HIT_SECONDS
+    return left * left
   }
 
   /** Frees every geometry and material the rig created. */

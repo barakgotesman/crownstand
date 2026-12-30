@@ -96,3 +96,26 @@ describe('chest burst', () => {
     rig.dispose()
   })
 })
+
+describe('shots leave from the weapon', () => {
+  it('start an arrow a step in front of the shooter instead of under their feet', () => {
+    const rig = new EffectsRig()
+    rig.spawn([{ type: 'attack', warbandId: 1, classId: 'longbowman', from: { x: 0, z: 0 }, to: { x: 6, z: 0 } }])
+    rig.update(0.001)
+    const arrows = rig.group.children[0] as InstancedMesh
+    expect(arrows.count).toBe(1)
+    // Matrix element 12 is the x position: the arrow starts about 0.9 ahead of the shooter.
+    expect(arrows.instanceMatrix.array[12]).toBeGreaterThan(0.8)
+    expect(arrows.instanceMatrix.array[12]).toBeLessThan(1.2)
+    rig.dispose()
+  })
+
+  it('never start a shot beyond a target that is closer than the weapon reach', () => {
+    const rig = new EffectsRig()
+    rig.spawn([{ type: 'attack', warbandId: 1, classId: 'alchemist', from: { x: 0, z: 0 }, to: { x: 0.4, z: 0 } }])
+    rig.update(0.001)
+    const flasks = rig.group.children[1] as InstancedMesh
+    expect(flasks.instanceMatrix.array[12]).toBeLessThanOrEqual(0.41)
+    rig.dispose()
+  })
+})

@@ -30,6 +30,9 @@ const COLORS = { hit: '#ffe08a', splash: '#ff7a2e', heal: '#7bd88f', coin: UI_CO
 /** Gold sparks that fly out of an opened chest, and how far and how long they travel. */
 const CHEST_BURST = { count: 8, reach: 2.8, life: 0.6 } as const
 
+/** How far from the shooter's feet a shot starts: at the end of the weapon arm, not under it. */
+const MUZZLE = 0.9
+
 const matrix = new Matrix4()
 const position = new Vector3()
 const scale = new Vector3()
@@ -68,6 +71,14 @@ export class EffectsRig {
     return mesh
   }
 
+  /** The point a shot leaves from: a step from the shooter toward the target, where the weapon is. */
+  private muzzle(from: Vec2, to: Vec2): Vec2 {
+    const length = Math.hypot(to.x - from.x, to.z - from.z)
+    if (length < 1e-6) return from
+    const reach = Math.min(MUZZLE, length) / length
+    return { x: from.x + (to.x - from.x) * reach, z: from.z + (to.z - from.z) * reach }
+  }
+
   /**
    * Starts effects for the attack and heal events of a frame.
    * @param events - Events the engine emitted.
@@ -79,10 +90,10 @@ export class EffectsRig {
       } else if (event.type === 'chestOpened') {
         this.burst(event.at)
       } else if (event.type === 'attack' && event.classId === 'longbowman') {
-        this.add({ kind: 'arrow', from: event.from, to: event.to, age: 0, life: ARROW_FLIGHT, size: 1, color: COLORS.hit })
+        this.add({ kind: 'arrow', from: this.muzzle(event.from, event.to), to: event.to, age: 0, life: ARROW_FLIGHT, size: 1, color: COLORS.hit })
         this.add({ kind: 'spark', from: event.to, to: event.to, age: -ARROW_FLIGHT, life: SPARK_LIFE, size: 0.9, color: COLORS.hit })
       } else if (event.type === 'attack' && event.classId === 'alchemist') {
-        this.add({ kind: 'flask', from: event.from, to: event.to, age: 0, life: FLASK_FLIGHT, size: 1, color: COLORS.hit })
+        this.add({ kind: 'flask', from: this.muzzle(event.from, event.to), to: event.to, age: 0, life: FLASK_FLIGHT, size: 1, color: COLORS.hit })
         this.add({ kind: 'spark', from: event.to, to: event.to, age: -FLASK_FLIGHT, life: SPARK_LIFE * 2, size: 2.4, color: COLORS.splash })
       } else if (event.type === 'attack') {
         this.add({ kind: 'spark', from: event.to, to: event.to, age: 0, life: SPARK_LIFE, size: 1, color: COLORS.hit })
