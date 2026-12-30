@@ -12,7 +12,7 @@ import { Intro } from './Intro'
 import { MatchController } from './matchController'
 import { PauseScreen } from './PauseScreen'
 import { dprRange } from '@/features/settings/settingsLogic'
-import { useSettingsStore } from '@/features/settings/settingsStore'
+import { useReducedMotion, useSettingsStore } from '@/features/settings/settingsStore'
 import { SteeringPad } from './SteeringPad'
 import { Toasts, useToasts } from './Toasts'
 
@@ -37,7 +37,7 @@ function Match({ onRestart }: { onRestart: () => void }) {
   const graphics = useSettingsStore((s) => s.settings.graphics)
   const { toasts, onEvents } = useToasts(controller)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const reducedMotion = useReducedMotion()
 
   // The match begins with the camera flying in and a short countdown.
   useEffect(() => {

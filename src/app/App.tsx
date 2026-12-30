@@ -6,6 +6,7 @@ import { useApplySettings } from '@/features/settings/useApplySettings'
 import { TitleScreen } from '@/features/title/TitleScreen'
 import { UnitsScreen } from '@/features/units/UnitsScreen'
 import { RotatePrompt } from '@/components/RotatePrompt'
+import { ScreenTransition } from './ScreenTransition'
 import { useScreenStore } from './screenStore'
 import { usePortraitPhone } from './usePortraitPhone'
 
@@ -35,13 +36,16 @@ function CurrentScreen() {
   }
 }
 
-/** App shell: shows the current screen, with a rotate request on top while a phone is upright. */
+/** App shell: shows the current screen with a short transition, and a rotate request on top while a phone is upright. */
 export function App() {
   const portraitPhone = usePortraitPhone()
+  const screen = useScreenStore((s) => s.screen)
   useApplySettings()
   return (
     <>
-      <CurrentScreen />
+      <ScreenTransition screen={screen}>
+        <CurrentScreen />
+      </ScreenTransition>
       {portraitPhone && <RotatePrompt />}
     </>
   )
