@@ -12,20 +12,23 @@ import { dist } from './vec'
  * @param body - Radius of whatever is walking.
  */
 export function pushOutOfObstacles(pos: Vec2, map: GameMap, body: number = MATCH.bodyRadius): void {
-  for (const blocker of [...map.obstacles, map.landmark]) {
-    const dx = pos.x - blocker.pos.x
-    const dz = pos.z - blocker.pos.z
-    const gap = Math.hypot(dx, dz)
-    const reach = blocker.radius + body
-    if (gap >= reach) continue
-    // Standing exactly on the center has no direction to leave by; pick one.
-    if (gap < 1e-6) {
-      pos.x = blocker.pos.x + reach
-      continue
-    }
-    pos.x = blocker.pos.x + (dx / gap) * reach
-    pos.z = blocker.pos.z + (dz / gap) * reach
+  for (const obstacle of map.obstacles) pushOutOf(pos, obstacle.pos, obstacle.radius + body)
+  pushOutOf(pos, map.landmark.pos, map.landmark.radius + body)
+}
+
+/** Moves `pos` to the edge of a circle if it is inside it. */
+function pushOutOf(pos: Vec2, center: Vec2, reach: number): void {
+  const dx = pos.x - center.x
+  const dz = pos.z - center.z
+  const gap = Math.hypot(dx, dz)
+  if (gap >= reach) return
+  // Standing exactly on the center has no direction to leave by; pick one.
+  if (gap < 1e-6) {
+    pos.x = center.x + reach
+    return
   }
+  pos.x = center.x + (dx / gap) * reach
+  pos.z = center.z + (dz / gap) * reach
 }
 
 /** How much the ground under a point speeds up or slows down walking: mire slows, ice speeds. */

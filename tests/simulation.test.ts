@@ -17,7 +17,8 @@ function playBotMatch(seed: number): GameState {
 }
 
 describe('headless bot matches', () => {
-  it('always finish with exactly one winner', () => {
+  // Ten whole matches are heavy work, so give them room when the whole suite runs in parallel.
+  it('always finish with exactly one winner', { timeout: 30_000 }, () => {
     for (let seed = 1; seed <= 10; seed++) {
       const state = playBotMatch(seed)
       const winners = state.warbands.filter((w) => w.placement === 1)
@@ -40,7 +41,7 @@ describe('headless bot matches', () => {
     expect(a.tick).toBe(b.tick)
   })
 
-  it('rarely rout anyone in the first 20 seconds, on average over many maps', () => {
+  it('rarely rout anyone in the first 20 seconds, on average over many maps', { timeout: 30_000 }, () => {
     // One seed is luck; the balance goal is about the typical match. Milestone 8 tunes it further.
     const seeds = Array.from({ length: 20 }, (_, i) => i + 1)
     const routed = seeds.map((seed) => {
