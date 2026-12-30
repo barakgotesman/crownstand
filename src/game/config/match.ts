@@ -62,11 +62,41 @@ export const TIDE = {
   finalCenterMaxFraction: 1 / 3,
 } as const
 
-/** Wild creature stats. */
+/**
+ * Wild creature stats. Coin per kill grows with the danger: a lone wolf or imp is a small purse,
+ * a Mire Wight or a Cinder Boar is a real prize, and the great beasts (Frost Troll, Cinder Boar)
+ * are the richest.
+ */
 export const CREATURES = {
+  /** Bog Imp: small, common, mischievous. */
   imp: { hp: 8, damage: 1.5, cooldown: 1, speed: 3, aggro: 5, reach: 1.4, dropValue: 2 },
+  /** Field Wolf: quick and low, hunts in pairs on the farmland. */
+  fieldWolf: { hp: 12, damage: 2, cooldown: 1, speed: 5.2, aggro: 6, reach: 1.5, dropValue: 3 },
+  /** Mire Wight: a drowned monk, slow and tough, hits hard. */
+  mireWight: { hp: 55, damage: 6, cooldown: 1.8, speed: 1.8, aggro: 5, reach: 1.8, dropValue: 7 },
+  /** Rime Wolf: a frost-touched wolf of the pass. */
+  rimeWolf: { hp: 16, damage: 2.5, cooldown: 1, speed: 5.5, aggro: 6.5, reach: 1.5, dropValue: 4 },
+  /** Frost Troll: the great beast of Wyrmpass, rare. */
+  frostTroll: { hp: 110, damage: 8, cooldown: 1.8, speed: 2.6, aggro: 6.5, reach: 2.4, dropValue: 12 },
+  /** Cinder Hound: a hound touched by the Tide, quick and scorched. */
+  cinderHound: { hp: 14, damage: 2.5, cooldown: 0.9, speed: 5.5, aggro: 6, reach: 1.5, dropValue: 4 },
+  /** Cinder Boar: the great beast of the Ashen Keep; it will drop a Relic. */
   boar: { hp: 80, damage: 6, cooldown: 1.4, speed: 3.5, aggro: 6, reach: 2, dropValue: 10 },
 } as const
+
+/** Every kind of wild creature. */
+export type CreatureKind = keyof typeof CREATURES
+
+/** Creatures with at most this much health are weak enough for any bot warband to hunt. */
+export const WEAK_CREATURE_HP = 20
+
+/**
+ * Whether a creature is weak enough to hunt for its coin without a strong warband.
+ * @param kind - Creature kind.
+ */
+export function isWeakCreature(kind: CreatureKind): boolean {
+  return CREATURES[kind].hp <= WEAK_CREATURE_HP
+}
 
 /** Names of the ten warbands. */
 export const WARBAND_NAMES = [

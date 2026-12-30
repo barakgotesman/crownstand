@@ -35,7 +35,7 @@ describe('gameEventToSound', () => {
   it('covers healing, falls, the Tide and the end of the match', () => {
     expect(gameEventToSound({ type: 'heal', warbandId: 1, from: here, to: there }, PLAYER)).toEqual({ name: 'heal.chime', position: here })
     expect(gameEventToSound({ type: 'unitDied', warbandId: 1, unitId: 7, classId: 'alchemist', knight: false, at: here }, PLAYER)).toEqual({ name: 'unit.die', position: here })
-    expect(gameEventToSound({ type: 'creatureDied', kind: 'imp', at: there }, PLAYER)).toEqual({ name: 'unit.die', position: there })
+    expect(gameEventToSound({ type: 'creatureDied', creatureId: 1, kind: 'imp', at: there }, PLAYER)).toEqual({ name: 'unit.die', position: there })
     expect(gameEventToSound({ type: 'tideStarted' }, PLAYER)).toEqual({ name: 'tide.start' })
     expect(gameEventToSound({ type: 'suddenDeath' }, PLAYER)).toEqual({ name: 'sudden.death' })
     expect(gameEventToSound({ type: 'matchEnded', winnerId: PLAYER }, PLAYER)).toEqual({ name: 'match.win' })

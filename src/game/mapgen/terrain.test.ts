@@ -50,7 +50,7 @@ describe.each(BIOME_IDS)('%s terrain', (biome) => {
       const water = waterBlockers(map)
       for (const spawn of map.spawns) expect(edgeDistance(spawn, water)).toBeGreaterThanOrEqual(MAP.waterSpawnClearance)
       for (const poi of map.pois) expect(edgeDistance(poi.pos, water)).toBeGreaterThanOrEqual(MAP.waterPoiClearance)
-      for (const point of [...map.chests, ...map.imps, ...map.boars, ...map.coins]) expect(edgeDistance(point, water)).toBeGreaterThan(0.5)
+      for (const point of [...map.chests, ...map.creatures.map((c) => c.pos), ...map.coins]) expect(edgeDistance(point, water)).toBeGreaterThan(0.5)
     }
   })
 

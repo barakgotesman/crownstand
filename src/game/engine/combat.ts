@@ -118,7 +118,7 @@ export function removeDead(state: GameState): void {
       continue
     }
     state.coins.push({ id: state.nextId++, pos: { ...creature.pos }, value: CREATURES[creature.kind].dropValue })
-    state.events.push({ type: 'creatureDied', kind: creature.kind, at: { ...creature.pos } })
+    state.events.push({ type: 'creatureDied', creatureId: creature.id, kind: creature.kind, at: { ...creature.pos } })
   }
   state.creatures = living
 }

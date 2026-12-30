@@ -1,4 +1,5 @@
 import type { ClassId } from '../config/classes'
+import type { CreatureKind } from '../config/match'
 import type { GameMap } from '../mapgen/types'
 import type { Rng } from './rng'
 
@@ -56,7 +57,7 @@ export interface Coin {
   value: number
 }
 
-export type CreatureKind = 'imp' | 'boar'
+export type { CreatureKind }
 
 export interface Creature {
   id: number
@@ -86,7 +87,7 @@ export type GameEvent =
   | { type: 'attack'; warbandId: number | null; classId: ClassId | CreatureKind; from: Vec2; to: Vec2 }
   | { type: 'heal'; warbandId: number; from: Vec2; to: Vec2 }
   | { type: 'unitDied'; warbandId: number; unitId: number; classId: ClassId; knight: boolean; at: Vec2 }
-  | { type: 'creatureDied'; kind: CreatureKind; at: Vec2 }
+  | { type: 'creatureDied'; creatureId: number; kind: CreatureKind; at: Vec2 }
   | { type: 'coinCollected'; warbandId: number; value: number }
   | { type: 'warbandRouted'; warbandId: number; placement: number }
   | { type: 'tideStarted' }

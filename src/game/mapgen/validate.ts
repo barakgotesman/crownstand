@@ -31,8 +31,7 @@ function checkReachability(map: GameMap, grid: WalkGrid, problems: string[]): vo
     ...map.spawns.map((p, i): [string, Vec2] => [`spawn ${i}`, p]),
     ...map.pois.map((p, i): [string, Vec2] => [`point of interest ${i}`, p.pos]),
     ...map.chests.map((p, i): [string, Vec2] => [`chest ${i}`, p]),
-    ...map.imps.map((p, i): [string, Vec2] => [`imp ${i}`, p]),
-    ...map.boars.map((p, i): [string, Vec2] => [`boar ${i}`, p]),
+    ...map.creatures.map((c, i): [string, Vec2] => [`${c.kind} ${i}`, c.pos]),
   ]
   for (const [name, pos] of targets) if (reached[cellOf(grid, pos)] === -1) problems.push(`${name} cannot be reached`)
 }
@@ -58,7 +57,7 @@ function checkSafeSpawns(map: GameMap, problems: string[]): void {
   const water = waterBlockers(map)
   map.spawns.forEach((spawn, i) => {
     if (hazards.some((h) => distance(spawn, h.pos) < h.radius + 1)) problems.push(`spawn ${i} stands in a hazard`)
-    if ([...map.imps, ...map.boars].some((c) => distance(spawn, c) < SPAWN_SAFE_DISTANCE)) problems.push(`spawn ${i} is next to a creature`)
+    if (map.creatures.some((c) => distance(spawn, c.pos) < SPAWN_SAFE_DISTANCE)) problems.push(`spawn ${i} is next to a creature`)
     if (edgeDistance(spawn, water) < MAP.waterSpawnClearance) problems.push(`spawn ${i} is too close to the water`)
   })
 }

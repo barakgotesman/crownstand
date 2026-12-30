@@ -79,7 +79,7 @@ describe.each(BIOME_IDS)('%s maps', (biome) => {
         expect(Math.hypot(o.pos.x, o.pos.z) + o.radius).toBeLessThanOrEqual(map.arenaRadius)
         for (const spawn of map.spawns) expect(distance(o.pos, spawn)).toBeGreaterThanOrEqual(MAP.spawnClearance)
       }
-      for (const point of [...map.coins, ...map.chests, ...map.imps, ...map.boars]) {
+      for (const point of [...map.coins, ...map.chests, ...map.creatures.map((c) => c.pos)]) {
         expect(Math.hypot(point.x, point.z)).toBeLessThanOrEqual(map.arenaRadius)
       }
     }
@@ -110,7 +110,7 @@ describe('validateMap', () => {
     const spawn = map.spawns[0]
     if (!spawn) throw new Error('no spawn')
     map.patches.push({ kind: 'embers', pos: { ...spawn }, radius: 3 })
-    map.imps.push({ x: spawn.x + 1, z: spawn.z })
+    map.creatures.push({ kind: 'imp', pos: { x: spawn.x + 1, z: spawn.z } })
     const problems = validateMap(map).problems.join(' ')
     expect(problems).toContain('hazard')
     expect(problems).toContain('creature')

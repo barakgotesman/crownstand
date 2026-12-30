@@ -33,7 +33,7 @@ describe('createMatch with a map', () => {
     state.warbands.forEach((w, i) => expect(w.leader).toEqual(state.map.spawns[i]))
     expect(state.chests).toHaveLength(state.map.chests.length)
     expect(state.coins).toHaveLength(state.map.coins.length)
-    expect(state.creatures).toHaveLength(state.map.imps.length + state.map.boars.length)
+    expect(state.creatures).toHaveLength(state.map.creatures.length)
   })
 
   it('is deterministic for a seed and biome, and picks a biome when none is given', () => {

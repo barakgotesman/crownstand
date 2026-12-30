@@ -1,4 +1,5 @@
 import type { BiomeId, BridgeKind, LandmarkKind, ObstacleKind, PatchKind, WaterKind } from '../config/biomes'
+import type { CreatureKind } from '../config/match'
 import type { Vec2 } from '../engine/types'
 
 export interface MapLandmark {
@@ -43,11 +44,19 @@ export interface MapBridge {
   width: number
 }
 
-export type PoiKind = 'chests' | 'impDen' | 'boarDen'
+export type PoiKind = 'chests' | 'den'
 
 /** A point of interest: a cluster of chests, or a den of wild creatures. */
 export interface MapPoi {
   kind: PoiKind
+  pos: Vec2
+  /** The creatures that live here, for a den. */
+  creatures?: readonly CreatureKind[]
+}
+
+/** A wild creature standing at its den when the match begins. */
+export interface MapCreature {
+  kind: CreatureKind
   pos: Vec2
 }
 
@@ -84,8 +93,7 @@ export interface GameMap {
   patches: MapPatch[]
   /** Final positions of everything the points of interest expand into. */
   chests: Vec2[]
-  imps: Vec2[]
-  boars: Vec2[]
+  creatures: MapCreature[]
   coins: Vec2[]
   decorations: MapDecoration[]
 }

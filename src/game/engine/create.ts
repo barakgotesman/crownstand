@@ -88,7 +88,6 @@ export function createMatch(options: MatchOptions): GameState {
 
   for (const pos of map.chests) state.chests.push({ id: state.nextId++, pos: { ...pos } })
   for (const pos of map.coins) state.coins.push({ id: state.nextId++, pos: { ...pos }, value: 1 })
-  for (const pos of map.imps) state.creatures.push(wildCreature(state, 'imp', pos))
-  for (const pos of map.boars) state.creatures.push(wildCreature(state, 'boar', pos))
+  for (const { kind, pos } of map.creatures) state.creatures.push(wildCreature(state, kind, pos))
   return state
 }

@@ -6,10 +6,10 @@ import type { Vec2 } from '../engine/types'
 import { edgeDistance, waterBlockers, type Blocker } from './blockers'
 import { deriveSeed, distance, distanceToSegment, pointInDisc, polar } from './geometry'
 import { chestBand, placeWalls, placeWater, routePaths } from './terrain'
-import type { GameMap, MapBridge, MapDecoration, MapLandmark, MapObstacle, MapPatch, MapPath, MapPoi, PoiKind } from './types'
+import type { GameMap, MapBridge, MapCreature, MapDecoration, MapLandmark, MapObstacle, MapPatch, MapPath, MapPoi, PoiKind } from './types'
 
-/** Order points of interest are filled in: four chest clusters for fair supplies, then the great beast and dens. */
-const POI_ORDER: readonly PoiKind[] = ['chests', 'chests', 'chests', 'chests', 'boarDen', 'impDen', 'impDen']
+/** Order points of interest are filled in: four chest clusters for fair supplies, then the biome's dens. */
+const POI_ORDER: readonly PoiKind[] = ['chests', 'chests', 'chests', 'chests', 'den', 'den', 'den']
 
 /** Tries for each random placement before it is skipped. */
 const PLACEMENT_TRIES = 60
@@ -38,9 +38,11 @@ function placePois(rng: Rng, biome: BiomeDef, radius: number, landmark: MapLandm
   const firstChestAngle = rng.range(0, Math.PI * 2)
   const band = chestBand(biome, radius)
   let chestIndex = 0
+  let denIndex = 0
 
   const pois: MapPoi[] = []
   for (const kind of kinds) {
+    const creatures = kind === 'den' ? biome.dens[denIndex++] : undefined
     const sector = kind === 'chests' ? firstChestAngle + (chestIndex++ / chestClusters) * Math.PI * 2 : null
     for (let attempt = 0; attempt < POI_TRIES; attempt++) {
       // A chest cluster that cannot stand in its own direction (water is in the way) strays further each try.
@@ -55,7 +57,7 @@ function placePois(rng: Rng, biome: BiomeDef, radius: number, landmark: MapLandm
         edgeDistance(pos, water) >= MAP.waterPoiClearance &&
         bridges.every((b) => distance(pos, b.pos) >= POI_BRIDGE_CLEARANCE)
       if (!clear) continue
-      pois.push({ kind, pos })
+      pois.push({ kind, pos, creatures })
       break
     }
   }
@@ -138,27 +140,28 @@ function placePatches(rng: Rng, biome: BiomeDef, radius: number, spawns: Vec2[],
   return patches
 }
 
-/** Turns points of interest into the chests, imps and boars that stand in them. */
-function populatePois(pois: MapPoi[]): { chests: Vec2[]; imps: Vec2[]; boars: Vec2[] } {
+/** Turns points of interest into the chests and the wild creatures that stand in them. */
+function populatePois(pois: MapPoi[]): { chests: Vec2[]; creatures: MapCreature[] } {
   const chests: Vec2[] = []
-  const imps: Vec2[] = []
-  const boars: Vec2[] = []
+  const creatures: MapCreature[] = []
   for (const poi of pois) {
-    if (poi.kind === 'boarDen') boars.push(poi.pos)
-    else if (poi.kind === 'chests') {
+    if (poi.kind === 'chests') {
       chests.push(poi.pos)
       for (let i = 1; i < MAP.chestsPerCluster; i++) {
         const angle = (i / (MAP.chestsPerCluster - 1)) * Math.PI * 2
         chests.push({ x: poi.pos.x + Math.cos(angle) * MAP.chestClusterRadius, z: poi.pos.z + Math.sin(angle) * MAP.chestClusterRadius })
       }
-    } else {
-      for (let i = 0; i < MAP.impsPerDen; i++) {
-        const angle = (i / MAP.impsPerDen) * Math.PI * 2
-        imps.push({ x: poi.pos.x + Math.cos(angle) * MAP.denRadius, z: poi.pos.z + Math.sin(angle) * MAP.denRadius })
-      }
+      continue
     }
+    const kinds = poi.creatures ?? []
+    kinds.forEach((kind, i) => {
+      // A lone creature stands at the den's heart; the others ring it.
+      const angle = (i / kinds.length) * Math.PI * 2
+      const reach = kinds.length === 1 ? 0 : MAP.denRadius
+      creatures.push({ kind, pos: { x: poi.pos.x + Math.cos(angle) * reach, z: poi.pos.z + Math.sin(angle) * reach } })
+    })
   }
-  return { chests, imps, boars }
+  return { chests, creatures }
 }
 
 /** True when a point is clear of every obstacle, the landmark and the water by at least `gap`. */
@@ -230,7 +233,7 @@ export function generateCandidate(seed: number, biome: BiomeId, attempt: number)
   const paths = routePaths(spawns, landmark, wet, bridges)
   const obstacles = [...walls, ...placeObstacles(rng, def, radius, { landmark, spawns, pois, paths, water: wet, bridges, walls })]
   const patches = placePatches(rng, def, radius, spawns, wet)
-  const { chests, imps, boars } = populatePois(pois)
+  const { chests, creatures } = populatePois(pois)
   const coins = scatterCoins(rng, radius, spawns, obstacles, landmark, wet)
   const decorations = scatterDecorations(rng, radius, obstacles, landmark, wet)
 
@@ -249,8 +252,7 @@ export function generateCandidate(seed: number, biome: BiomeId, attempt: number)
     bridges,
     patches,
     chests,
-    imps,
-    boars,
+    creatures,
     coins,
     decorations,
   }

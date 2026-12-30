@@ -2,7 +2,7 @@
  * Version of the map generator. The same seed, biome and version always give the same map, so
  * bump this whenever generation changes in a way that alters its output.
  */
-export const MAP_GENERATOR_VERSION = 2
+export const MAP_GENERATOR_VERSION = 3
 
 /** Tunable values for map generation. */
 export const MAP = {
@@ -26,7 +26,6 @@ export const MAP = {
   chestSectorJitter: 0.3,
   chestsPerCluster: 5,
   chestClusterRadius: 2.5,
-  impsPerDen: 3,
   denRadius: 2,
 
   /** Walkable corridors from each spawn toward the middle, kept free of obstacles. */

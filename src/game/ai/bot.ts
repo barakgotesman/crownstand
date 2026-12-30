@@ -1,5 +1,5 @@
 import { statsFor } from '../config/classes'
-import { MATCH } from '../config/match'
+import { isWeakCreature, MATCH } from '../config/match'
 import { chestPrice } from '../engine/chests'
 import { directionAround, isOpenGround } from '../engine/navigation'
 import { createRng, type Rng } from '../engine/rng'
@@ -166,7 +166,7 @@ export function createBots(seed: number): Bots {
     if (rival && rival.distance <= persona.huntRange && myPower * persona.engageFactor >= power(rival.thing)) {
       return go('hunt', route(state, me.leader, rival.pos))
     }
-    if (creature && (me.personality === 'greedy' || creature.thing.kind === 'imp') && creature.distance <= 12) {
+    if (creature && (me.personality === 'greedy' || isWeakCreature(creature.thing.kind)) && creature.distance <= 12) {
       return go('hunt', route(state, me.leader, creature.pos))
     }
 

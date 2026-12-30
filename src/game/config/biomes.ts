@@ -1,3 +1,5 @@
+import type { CreatureKind } from './match'
+
 export const BIOME_IDS = ['kingsmead', 'drownedAbbey', 'wyrmpass', 'ashenKeep'] as const
 export type BiomeId = (typeof BIOME_IDS)[number]
 
@@ -58,6 +60,11 @@ export interface ObstacleDef {
 
 export interface BiomeDef {
   id: BiomeId
+  /**
+   * The wild dens of the biome, most important first (a map gets one to three). Each den lists the
+   * creatures that live in it, so every map holds at least two different kinds to hunt for coin.
+   */
+  dens: readonly (readonly CreatureKind[])[]
   landmark: LandmarkKind
   /** Blocking radius of the landmark at the middle of the arena. */
   landmarkRadius: number
@@ -72,6 +79,7 @@ export interface BiomeDef {
 export const BIOMES: Record<BiomeId, BiomeDef> = {
   kingsmead: {
     id: 'kingsmead',
+    dens: [['fieldWolf', 'fieldWolf', 'imp'], ['imp', 'imp', 'fieldWolf'], ['fieldWolf', 'fieldWolf']],
     landmark: 'windmill',
     landmarkRadius: 3,
     obstacles: [
@@ -85,6 +93,7 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
   },
   drownedAbbey: {
     id: 'drownedAbbey',
+    dens: [['mireWight', 'imp', 'imp'], ['imp', 'imp', 'imp'], ['mireWight', 'imp']],
     landmark: 'bellTower',
     landmarkRadius: 3,
     obstacles: [
@@ -98,6 +107,7 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
   },
   wyrmpass: {
     id: 'wyrmpass',
+    dens: [['frostTroll', 'rimeWolf'], ['rimeWolf', 'rimeWolf'], ['rimeWolf', 'rimeWolf']],
     landmark: 'watchtower',
     landmarkRadius: 3,
     obstacles: [
@@ -111,6 +121,7 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
   },
   ashenKeep: {
     id: 'ashenKeep',
+    dens: [['boar', 'cinderHound'], ['cinderHound', 'cinderHound'], ['cinderHound', 'cinderHound']],
     landmark: 'burntGate',
     landmarkRadius: 3.5,
     obstacles: [
@@ -130,4 +141,13 @@ export const GROUND_SPEED: Record<PatchKind, number> = {
   mire: 0.6,
   ice: 1.3,
   embers: 1,
+}
+
+/**
+ * The kinds of wild creature that live in a biome.
+ * @param biome - Biome to look up.
+ * @returns Each kind once, in the order the biome's dens list them.
+ */
+export function biomeCreatureKinds(biome: BiomeId): CreatureKind[] {
+  return [...new Set(BIOMES[biome].dens.flat())]
 }
