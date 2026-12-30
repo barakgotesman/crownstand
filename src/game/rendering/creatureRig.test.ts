@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Group, type InstancedMesh } from 'three'
+import { Group, MeshBasicMaterial, type InstancedMesh } from 'three'
 import { BIOME_IDS, biomeCreatureKinds } from '../config/biomes'
 import { CREATURES } from '../config/match'
 import { createMatch } from '../engine/create'
@@ -7,9 +7,9 @@ import type { GameState } from '../engine/types'
 import { CreatureRig } from './creatureRig'
 import { buildCreatureModel } from './models/creatures'
 
-/** Instances across all meshes of a group. */
+/** Instances across the part meshes of a group; outline shells repeat their body's count and are left out. */
 function instances(group: Group): number {
-  return (group.children as InstancedMesh[]).reduce((sum, mesh) => sum + mesh.count, 0)
+  return (group.children as InstancedMesh[]).filter((mesh) => !(mesh.material instanceof MeshBasicMaterial)).reduce((sum, mesh) => sum + mesh.count, 0)
 }
 
 /** How many instances a match's living creatures should cost: one per part of each. */
@@ -90,5 +90,25 @@ describe('CreatureRig states', () => {
     rig.draw(state, 0, 1 / 60, 2.1)
     expect(instances(group)).toBeLessThan(before)
     rig.dispose()
+  })
+})
+
+describe('CreatureRig outlines', () => {
+  it('outlines the body of every creature kind, as often as the body is drawn', () => {
+    const group = new Group()
+    const kinds = biomeCreatureKinds('ashenKeep')
+    const rig = new CreatureRig(kinds, group)
+    const state = createMatch({ seed: 4, playerClass: 'shieldman', biome: 'ashenKeep' })
+    rig.draw(state, 0, 1 / 60, state.time)
+    const meshes = group.children as InstancedMesh[]
+    const shells = meshes.filter((mesh) => mesh.material instanceof MeshBasicMaterial)
+    expect(shells).toHaveLength(kinds.length)
+    for (const shell of shells) {
+      const body = meshes.find((mesh) => mesh !== shell && mesh.instanceMatrix === shell.instanceMatrix)
+      expect(body).toBeDefined()
+      expect(shell.count).toBe(body?.count)
+    }
+    rig.dispose()
+    expect(group.children).toHaveLength(0)
   })
 })

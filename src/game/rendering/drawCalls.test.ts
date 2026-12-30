@@ -18,10 +18,11 @@ import { WarbandRings } from './warbandRing'
 
 /**
  * Draw calls the whole 3D scene may cost. CLAUDE.md allows about 150 per match; the sky ground plane
- * and the price labels use a few more, so the instanced rigs together, the Tide and the weather
- * included, stay under 120.
+ * and the price labels use a few more, so the instanced rigs together, the Tide, the weather and the
+ * outline shells around figures stay under 135. (It was 120 before outlines: they cost one draw call each
+ * for the torso and head of every class and the main body of every creature, about ten in all.)
  */
-const RIG_BUDGET = 120
+const RIG_BUDGET = 135
 
 /** Counts the meshes a rig puts in the scene, one draw call each (they are all instanced or single). */
 function drawCalls(group: Object3D): number {

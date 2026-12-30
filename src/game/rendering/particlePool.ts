@@ -49,6 +49,8 @@ export interface ParticlePoolOptions {
   map?: Texture
   /** For soft sprites: turn every quad to face the camera (the default), instead of lying however the geometry is set. */
   billboard?: boolean
+  /** For soft sprites: multiplies every particle's alpha, so a whole pool (smoke, dust) can be made fainter in one place. Default 1. */
+  alphaScale?: number
 }
 
 const Z_AXIS = new Vector3(0, 0, 1)
@@ -63,10 +65,13 @@ export function softEnvelope(t: number): number {
  * Makes a pool of soft sprites: camera-facing quads wearing a generated glow texture, drawn additively so
  * overlapping ones add up to a bright core, or with normal blending for smoke and dust.
  * @param kind - Which glow shape to draw.
- * @param options - Capacity and look; `additive` picks light over haze.
+ * @param options - Capacity and look; `additive` picks light over haze, and `upright` lays the quads flat on the ground
+ *   (for rings) instead of facing the camera.
  */
 export function spritePool(kind: GlowKind, options: Omit<ParticlePoolOptions, 'map'>): ParticlePool {
-  return new ParticlePool(new PlaneGeometry(1, 1), { ...options, map: glowTexture(kind) })
+  const geometry = new PlaneGeometry(1, 1)
+  if (options.upright) geometry.rotateX(-Math.PI / 2)
+  return new ParticlePool(geometry, { ...options, map: glowTexture(kind) })
 }
 
 const matrix = new Matrix4()
@@ -91,6 +96,7 @@ export class ParticlePool {
   private readonly upright: boolean
   private readonly sizeScale: number
   private readonly billboard: boolean
+  private readonly alphaScale: number
   private readonly soft: boolean
   private readonly alphas: InstancedBufferAttribute | null
   private readonly peak: Float32Array
@@ -125,6 +131,7 @@ export class ParticlePool {
     const n = options.capacity
     this.capacity = n
     this.soft = options.map !== undefined
+    this.alphaScale = options.alphaScale ?? 1
     this.map = options.map ?? null
     // Soft sprites fade by alpha; solid shapes shrink away instead.
     this.shrink = options.shrink ?? !this.soft
@@ -141,6 +148,9 @@ export class ParticlePool {
         transparent: true,
         depthWrite: false,
         blending: options.additive ? AdditiveBlending : undefined,
+        // Light is not blocked by the ground: a camera-facing glow dips below the floor at a steep camera angle
+        // and would be cut off flat. Flat ground rings and ordinary smoke still hide behind what stands in front.
+        depthTest: !(options.additive && !options.upright),
       })
       // Read each particle's own alpha, which the instance attribute carries.
       this.material.onBeforeCompile = (shader) => {
@@ -267,7 +277,7 @@ export class ParticlePool {
       else turn.setFromEuler(euler.set(this.upright ? 0 : angle * 0.6, angle, 0))
       matrix.compose(position.set(this.px[i] ?? 0, this.py[i] ?? 0, this.pz[i] ?? 0), turn, scale.set(size, size, size))
       this.mesh.setMatrixAt(i, matrix)
-      this.alphas?.setX(i, (this.peak[i] ?? 1) * softEnvelope(t))
+      this.alphas?.setX(i, (this.peak[i] ?? 1) * this.alphaScale * softEnvelope(t))
       const c = this.mesh.instanceColor
       if (c) {
         const o = i * 3

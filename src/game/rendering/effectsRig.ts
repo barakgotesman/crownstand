@@ -1,9 +1,11 @@
-import { Color, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, Vector3, type BufferGeometry } from 'three'
+import { AdditiveBlending, Color, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type BufferGeometry } from 'three'
 import type { GameEvent, Vec2 } from '../engine/types'
 import { FX_COLORS, UI_COLORS } from '@/styles/tokens'
+import { billboardFacing } from './billboard'
 import { createFxRandom } from './fxRandom'
-import { buildArrow, buildFlask, buildSpark } from './models/props'
-import { ParticlePool, type ParticleSpec } from './particlePool'
+import { glowTexture } from './glowTexture'
+import { buildArrow, buildFlask } from './models/props'
+import { ParticlePool, spritePool, type ParticleSpec } from './particlePool'
 
 /** Most live effects of each kind; further ones are dropped, since they are only decoration. */
 export const EFFECT_CAPACITY = 64
@@ -42,7 +44,7 @@ const BODY = 1.1
 const FLOOR = 0.15
 
 /** How many particles each kind of effect may have alive. */
-const POOLS = { sparks: 320, puffs: 192, rings: 32, coins: 48 } as const
+const POOLS = { sparks: 320, puffs: 192, rings: 32, coins: 48, glints: 96, flashes: 64 } as const
 
 const TAU = Math.PI * 2
 
@@ -87,12 +89,22 @@ export class EffectsRig {
   private readonly geometries: BufferGeometry[] = []
   private readonly arrows = this.mesh(buildArrow())
   private readonly flasks = this.mesh(buildFlask())
-  private readonly sparks = this.mesh(buildSpark())
+  /** Marks such as the flash of a blow or a heal mote: soft four-point stars that face the camera. */
+  private readonly starTexture = glowTexture('star')
+  private readonly starMaterial = new MeshBasicMaterial({ map: this.starTexture, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending })
+  private readonly sparks = this.starMesh()
   private live: Effect[] = []
 
-  private readonly sparkPool = new ParticlePool(buildSpark(), { capacity: POOLS.sparks, sizeScale: 2 })
-  private readonly puffPool = new ParticlePool(new SphereGeometry(0.5, 6, 4), { capacity: POOLS.puffs, sizeScale: 1.5 })
-  private readonly ringPool = new ParticlePool(new RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2), { capacity: POOLS.rings, additive: true, upright: true, shrink: false })
+  /** Sparks and embers: soft glowing dots that add up to a bright core where they overlap. */
+  private readonly sparkPool = spritePool('soft', { capacity: POOLS.sparks, additive: true, sizeScale: 2.2 })
+  /** Four-point glints: bright flashes on a blow, a coin or a Knighting. */
+  private readonly glintPool = spritePool('star', { capacity: POOLS.glints, additive: true })
+  /** Big short flashes of light that make a blast or a chest burst feel hot. */
+  private readonly flashPool = spritePool('soft', { capacity: POOLS.flashes, additive: true })
+  /** Smoke and dust: soft dark haze that grows and fades, drawn normally rather than as light. */
+  private readonly puffPool = spritePool('soft', { capacity: POOLS.puffs, sizeScale: 2.6, alphaScale: 0.6 })
+  /** Rings of light that open on the floor. */
+  private readonly ringPool = spritePool('ring', { capacity: POOLS.rings, additive: true, upright: true, sizeScale: 2 })
   private readonly coinPool = new ParticlePool(new CylinderGeometry(0.3, 0.3, 0.07, 8), { capacity: POOLS.coins, sizeScale: 1.4 })
   private readonly random = createFxRandom(7)
   /** Share of the full number of particles to spawn, and how long they last. */
@@ -105,7 +117,24 @@ export class EffectsRig {
   constructor(options: EffectsOptions = {}) {
     this.density = (options.lowGraphics ? 0.5 : 1) * (options.reducedMotion ? 0.5 : 1)
     this.lifeScale = options.reducedMotion ? 0.7 : 1
-    for (const pool of [this.sparkPool, this.puffPool, this.ringPool, this.coinPool]) this.group.add(pool.mesh)
+    for (const pool of this.pools) this.group.add(pool.mesh)
+  }
+
+  /** Every particle pool: sparks, smoke, rings and coins first, then the flashes and glints of light. */
+  private get pools(): ParticlePool[] {
+    return [this.sparkPool, this.puffPool, this.ringPool, this.coinPool, this.flashPool, this.glintPool]
+  }
+
+  /** The mesh that draws the soft star marks, one instance each. */
+  private starMesh(): InstancedMesh {
+    const geometry = new PlaneGeometry(1, 1)
+    this.geometries.push(geometry)
+    const mesh = new InstancedMesh(geometry, this.starMaterial, EFFECT_CAPACITY)
+    mesh.frustumCulled = false
+    mesh.count = 0
+    mesh.renderOrder = 5
+    this.group.add(mesh)
+    return mesh
   }
 
   /** Takes ownership of a geometry so `dispose` frees it, and draws it as an instanced mesh. */
@@ -192,6 +221,16 @@ export class EffectsRig {
     for (let i = 0; i < count; i++) pool.spawn(make(start + (i / count) * TAU, i))
   }
 
+  /** A big, brief flash of soft light, white-hot at first and cooling to a color as it fades. */
+  private flash(at: Vec2, y: number, size: number, life: number, from: number, to: number): void {
+    this.flashPool.spawn(spec({ x: at.x, y, z: at.z, life: life * this.lifeScale, size0: size * 0.55, size1: size, color0: from, color1: to }))
+  }
+
+  /** A four-point glint that blooms and fades, turning a little as it goes. */
+  private glint(at: Vec2, y: number, size: number, life: number, from: number, to: number): void {
+    this.glintPool.spawn(spec({ x: at.x, y, z: at.z, life: life * this.lifeScale, size0: size * 0.5, size1: size, color0: from, color1: to, spin: 2.4 }))
+  }
+
   /** A ring of light that opens on the floor and fades as it grows. */
   private ring(at: Vec2, radius: number, life: number, from: number, to: number, y: number = FLOOR): void {
     this.ringPool.spawn(spec({ x: at.x, y, z: at.z, life: life * this.lifeScale, size0: radius * 0.3, size1: radius * 1.5, color0: from, color1: to }))
@@ -214,13 +253,17 @@ export class EffectsRig {
       })
     })
     this.ring(at, 1.3, 0.2, FX_COLORS.flash, FX_COLORS.hitEnd)
+    this.flash(at, BODY, 2.4, 0.16, FX_COLORS.flash, FX_COLORS.hitEnd)
+    this.glint(at, BODY, 2.2, 0.2, FX_COLORS.flash, FX_COLORS.hit)
   }
 
   /** The burst where a flask lands: a ring of fire, flying embers and a column of smoke. */
   private blast(at: Vec2): void {
     this.ring(at, 3.6, 0.45, FX_COLORS.goldPale, FX_COLORS.emberEnd)
+    this.flash(at, 1, 7.5, 0.34, FX_COLORS.goldPale, FX_COLORS.emberEnd)
+    this.flash(at, 0.8, 4, 0.22, FX_COLORS.flash, FX_COLORS.ember)
+    this.glint(at, 1.2, 4.5, 0.26, FX_COLORS.flash, FX_COLORS.goldPale)
     this.ring(at, 2.2, 0.3, FX_COLORS.flash, FX_COLORS.ember)
-    this.sparkPool.spawn(spec({ x: at.x, y: BODY, z: at.z, life: 0.16 * this.lifeScale, size0: 3.2, size1: 1, color0: FX_COLORS.flash, color1: FX_COLORS.ember, spin: 6 }))
     this.around(this.sparkPool, 14, (angle) => {
       const speed = this.between(4, 8)
       return spec({
@@ -240,6 +283,7 @@ export class EffectsRig {
   /** Green sparks that spiral up around a healed unit, with a small ring at its feet. */
   private healSwirl(at: Vec2): void {
     this.ring(at, 1.4, 0.4, FX_COLORS.heal, FX_COLORS.healEnd)
+    this.flash(at, 0.9, 2.6, 0.45, FX_COLORS.heal, FX_COLORS.healEnd)
     this.around(this.sparkPool, 8, (angle) => {
       const radius = 0.7
       return spec({
@@ -254,6 +298,7 @@ export class EffectsRig {
   /** A sparkle where a coin was picked up; the player's own are bigger, others are a glint. */
   private coinSparkle(at: Vec2, mine: boolean): void {
     if (mine) this.ring(at, 1.2, 0.25, FX_COLORS.goldPale, FX_COLORS.gold, 0.6)
+    this.glint(at, 0.8, mine ? 2.6 : 1.5, 0.3, FX_COLORS.goldPale, FX_COLORS.gold)
     this.around(this.sparkPool, mine ? 6 : 2, (angle) => {
       const speed = this.between(0.4, 1.2)
       return spec({
@@ -266,6 +311,8 @@ export class EffectsRig {
   /** Coins arcing out of a chest, a golden ring and a puff of dust; a rank-up shimmers blue and white. */
   private chestShow(at: Vec2, rank: boolean): void {
     this.ring(at, 3, 0.5, rank ? FX_COLORS.rank : FX_COLORS.goldPale, rank ? FX_COLORS.rankEnd : FX_COLORS.gold, 0.1)
+    this.flash(at, 0.9, 6, 0.5, rank ? FX_COLORS.rank : FX_COLORS.goldPale, rank ? FX_COLORS.rankEnd : FX_COLORS.gold)
+    this.glint(at, 1.3, 3.6, 0.4, rank ? FX_COLORS.rank : FX_COLORS.flash, rank ? FX_COLORS.rankEnd : FX_COLORS.gold)
     this.around(this.puffPool, 8, (angle) => {
       const speed = this.between(1.5, 2.6)
       return spec({
@@ -303,7 +350,9 @@ export class EffectsRig {
   private knighting(at: Vec2): void {
     this.ring(at, 4.6, 0.75, FX_COLORS.goldPale, FX_COLORS.gold, 0.12)
     this.ring(at, 3, 0.5, FX_COLORS.flash, FX_COLORS.gold, 0.3)
-    this.sparkPool.spawn(spec({ x: at.x, y: 3.2, z: at.z, life: 0.4 * this.lifeScale, size0: 3, size1: 1, color0: FX_COLORS.goldPale, color1: FX_COLORS.gold, spin: 5 }))
+    this.flash(at, 1.2, 9, 0.7, FX_COLORS.goldPale, FX_COLORS.gold)
+    this.glint(at, 3.2, 5, 0.6, FX_COLORS.flash, FX_COLORS.gold)
+    this.glint(at, 1.4, 3.2, 0.5, FX_COLORS.goldPale, FX_COLORS.gold)
     this.around(this.sparkPool, 18, (angle) => {
       const radius = this.between(0.6, 1.6)
       return spec({
@@ -378,8 +427,7 @@ export class EffectsRig {
         // A burst grows fast and fades; a heal mote drifts upward along the way.
         const pop = Math.sin(t * Math.PI) * effect.size
         const lift = effect.from === effect.to ? 1.2 : 1.4 + t * 0.8
-        aim.setFromEuler(euler.set(t * 4, t * 6, 0))
-        matrix.compose(position.set(x, lift, z), aim, scale.set(pop, pop, pop))
+        matrix.compose(position.set(x, lift, z), billboardFacing(), scale.set(pop * 1.8, pop * 1.8, 1))
         this.sparks.setMatrixAt(sparks, matrix)
         this.sparks.setColorAt(sparks++, tint.set(effect.color))
       }
@@ -387,14 +435,16 @@ export class EffectsRig {
     commit(this.arrows, arrows)
     commit(this.flasks, flasks)
     commit(this.sparks, sparks)
-    for (const pool of [this.sparkPool, this.puffPool, this.ringPool, this.coinPool]) pool.update(dt)
+    for (const pool of this.pools) pool.update(dt)
   }
 
   /** Frees every geometry and material the rig created. */
   dispose(): void {
     for (const geometry of this.geometries) geometry.dispose()
     this.material.dispose()
-    for (const pool of [this.sparkPool, this.puffPool, this.ringPool, this.coinPool]) pool.dispose()
+    this.starMaterial.dispose()
+    this.starTexture.dispose()
+    for (const pool of this.pools) pool.dispose()
     for (const child of this.group.children) (child as InstancedMesh).dispose()
   }
 }

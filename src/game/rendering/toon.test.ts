@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { InstancedMesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, type WebGLProgramParametersWithUniforms } from 'three'
+import { BackSide, BufferGeometry, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, type WebGLProgramParametersWithUniforms } from 'three'
 import { createMatch } from '../engine/create'
 import { PropRig } from './propRig'
 import { UnitRig } from './unitRig'
-import { addInkEdge, createToonMaterial, disposeToon, gradientTexture } from './toon'
+import { addInkEdge, attachOutline, createOutlineMaterial, createToonMaterial, disposeToon, gradientTexture, smoothShellNormals } from './toon'
 import { TOON } from '@/styles/tokens'
 
 /** A stand-in for the shader three.js hands to onBeforeCompile, with the two chunks we hook into. */
@@ -93,6 +93,83 @@ describe('the rigs use the toon look', () => {
     const state = createMatch({ seed: 5, playerClass: 'shieldman' })
     const units = new UnitRig()
     expect(() => units.draw(state, 0, 1 / 60)).not.toThrow()
+    units.dispose()
+  })
+})
+
+describe('outline shells', () => {
+  /** One triangle, non-indexed, with a face normal, like the carved models. */
+  function triangle(): BufferGeometry {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3))
+    geometry.setAttribute('normal', new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3))
+    return geometry
+  }
+
+  it('averages the faces that meet at a corner so the shell does not tear open at edges', () => {
+    // Two faces meeting at a right angle share a corner; its shell direction points between them.
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1], 3))
+    geometry.setAttribute('normal', new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0], 3))
+    const shared = smoothShellNormals(geometry)
+    expect(shared[0]).toBeCloseTo(Math.SQRT1_2, 4)
+    expect(shared[2]).toBeCloseTo(Math.SQRT1_2, 4)
+    // The same corner in the other face gets the same direction.
+    expect(shared[9]).toBeCloseTo(shared[0] ?? 0, 6)
+    expect(shared[11]).toBeCloseTo(shared[2] ?? 0, 6)
+  })
+
+  it('gives every direction unit length', () => {
+    const normals = smoothShellNormals(triangle())
+    for (let i = 0; i < normals.length; i += 3) expect(Math.hypot(normals[i] ?? 0, normals[i + 1] ?? 0, normals[i + 2] ?? 0)).toBeCloseTo(1, 5)
+  })
+
+  it('draws from the inside only, in solid ink, hooking the vertex shader to grow the shape', () => {
+    const material = createOutlineMaterial(0.07)
+    expect(material.side).toBe(BackSide)
+    const shader = {
+      uniforms: {},
+      vertexShader: '#include <common>\nvoid main() {\n  #include <begin_vertex>\n}',
+      fragmentShader: '',
+    } as unknown as WebGLProgramParametersWithUniforms
+    material.onBeforeCompile(shader, null as never)
+    expect(shader.vertexShader).toContain('attribute vec3 shellNormal')
+    expect(shader.vertexShader).toContain('position + normalize( shellNormal ) * uThickness')
+    expect(shader.uniforms.uThickness?.value).toBe(0.07)
+    material.dispose()
+  })
+
+  it('shares the shape\'s positions and instance matrices, so it follows every instance for free', () => {
+    const material = createOutlineMaterial(0.05)
+    const mesh = new InstancedMesh(triangle(), new MeshToonMaterial(), 4)
+    const hull = attachOutline(mesh, material)
+    expect(hull.geometry.getAttribute('position')).toBe(mesh.geometry.getAttribute('position'))
+    expect(hull.instanceMatrix).toBe(mesh.instanceMatrix)
+    expect(hull.geometry.getAttribute('shellNormal').count).toBe(3)
+    expect(hull.count).toBe(0)
+    hull.geometry.dispose()
+    material.dispose()
+  })
+
+  it('outlines the torso and head of every class and no other part', () => {
+    const units = new UnitRig()
+    const shells = units.group.children.filter((c) => (c as InstancedMesh).material instanceof MeshBasicMaterial)
+    // Ten: the torso and head of the five classes.
+    expect(shells).toHaveLength(10)
+    units.dispose()
+  })
+
+  it('shows the shells exactly as often as the shapes they outline', () => {
+    const state = createMatch({ seed: 5, playerClass: 'shieldman' })
+    const units = new UnitRig()
+    units.draw(state, 0, 1 / 60)
+    const meshes = units.group.children as InstancedMesh[]
+    const shells = meshes.filter((m) => m.material instanceof MeshBasicMaterial)
+    expect(shells.some((m) => m.count > 0)).toBe(true)
+    for (const shell of shells) {
+      const shape = meshes.find((m) => m.instanceMatrix === shell.instanceMatrix && m !== shell)
+      expect(shape?.count).toBe(shell.count)
+    }
     units.dispose()
   })
 })

@@ -27,9 +27,9 @@ import {
 } from './models/heraldry'
 import type { Vec3 } from './models/kit'
 import type { ModelPart, UnitModel } from './models/types'
-import { WARBAND_COLORS } from '@/styles/tokens'
+import { OUTLINE, WARBAND_COLORS } from '@/styles/tokens'
 import { aboutPivot, aboutPivotSquashed } from './pivot'
-import { createToonMaterial, disposeToon } from './toon'
+import { attachOutline, createOutlineMaterial, createToonMaterial, disposeToon } from './toon'
 import { ATTACK_DURATION, NOT_STOPPED, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
 
 /** Most units the engine allows on the field at once. */
@@ -105,6 +105,8 @@ interface UnitAnim {
 interface PartMeshes {
   solid: InstancedMesh
   team?: InstancedMesh
+  /** Dark outline shell around the solid layer, on the parts that define a figure's silhouette. */
+  outline?: InstancedMesh
 }
 
 interface ClassMeshes {
@@ -150,10 +152,11 @@ function commit(mesh: InstancedMesh, count: number): void {
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
 }
 
-/** Commits both layers of a part. */
+/** Commits both layers of a part, and its outline, which shares the solid layer's matrices. */
 function commitPart(part: PartMeshes, count: number): void {
   commit(part.solid, count)
   if (part.team) commit(part.team, count)
+  if (part.outline) part.outline.count = count
 }
 
 /**
@@ -167,6 +170,7 @@ export class UnitRig {
   readonly drawn = { units: 0, knights: 0, studs: 0, pauldrons: 0 }
 
   private readonly material = createToonMaterial()
+  private readonly outlineMaterial = createOutlineMaterial(OUTLINE.unit)
   private readonly geometries: BufferGeometry[] = []
   private readonly classes = {} as Record<ClassId, ClassMeshes>
   private readonly base: InstancedMesh
@@ -189,8 +193,8 @@ export class UnitRig {
       this.classes[classId] = {
         model,
         parts: {
-          torso: this.part(model.parts.torso),
-          head: this.part(model.parts.head),
+          torso: this.part(model.parts.torso, true),
+          head: this.part(model.parts.head, true),
           weapon: this.part(model.parts.weapon),
           offhand: this.part(model.parts.offhand),
           legL: this.part(model.parts.legL),
@@ -218,12 +222,27 @@ export class UnitRig {
     return mesh
   }
 
-  /** Builds the meshes of a model part. */
-  private part(part: ModelPart): PartMeshes {
+  /**
+   * Builds the meshes of a model part.
+   * @param part - The part's geometry layers.
+   * @param outlined - Whether to draw a dark outline shell around it; the biggest parts, torso and head,
+   *   carry the figure's silhouette, and outlining only them keeps the draw calls few.
+   */
+  private part(part: ModelPart, outlined = false): PartMeshes {
+    const solid = this.mesh(part.solid, CLASS_CAPACITY)
     return {
-      solid: this.mesh(part.solid, CLASS_CAPACITY),
+      solid,
       team: part.team ? this.mesh(part.team, CLASS_CAPACITY) : undefined,
+      outline: outlined ? this.shell(solid) : undefined,
     }
+  }
+
+  /** Adds the outline shell of a mesh to the scene and takes ownership of its geometry. */
+  private shell(mesh: InstancedMesh): InstancedMesh {
+    const hull = attachOutline(mesh, this.outlineMaterial)
+    this.geometries.push(hull.geometry)
+    this.group.add(hull)
+    return hull
   }
 
   /** Remembers that a unit was struck, and which way the blow pushed it: away from the attacker. */
@@ -517,6 +536,7 @@ export class UnitRig {
   dispose(): void {
     for (const geometry of this.geometries) geometry.dispose()
     disposeToon(this.material)
+    this.outlineMaterial.dispose()
     for (const child of this.group.children) (child as InstancedMesh).dispose()
   }
 }

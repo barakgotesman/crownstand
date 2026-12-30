@@ -1,12 +1,11 @@
-import { Group, SphereGeometry } from 'three'
+import { Group } from 'three'
 import type { BiomeId } from '../config/biomes'
 import { MATCH } from '../config/match'
 import type { GameState, Vec2 } from '../engine/types'
 import type { GameMap } from '../mapgen/types'
 import { FX_COLORS } from '@/styles/tokens'
 import { createFxRandom } from './fxRandom'
-import { buildSpark } from './models/props'
-import { ParticlePool, type ParticleSpec } from './particlePool'
+import { spritePool, type ParticlePool, type ParticleSpec } from './particlePool'
 
 /** What the ground kicks up in each biome: the dust itself, and a glint or fleck that flies with it. */
 interface DustLook {
@@ -52,8 +51,10 @@ export interface DustOptions {
 export class DustRig {
   readonly group = new Group()
 
-  private readonly puffs = new ParticlePool(new SphereGeometry(0.5, 6, 4), { capacity: POOLS.puffs })
-  private readonly flecks = new ParticlePool(buildSpark(), { capacity: POOLS.flecks, additive: true })
+  /** Dust: soft haze that grows and thins out, tinted for the biome. */
+  private readonly puffs: ParticlePool = spritePool('soft', { capacity: POOLS.puffs, sizeScale: 2.6, alphaScale: 0.55 })
+  /** Flecks: a leaf bit, a glint or an ember that flies with the dust, drawn as a small spot of light. */
+  private readonly flecks: ParticlePool = spritePool('soft', { capacity: POOLS.flecks, additive: true, sizeScale: 2.2 })
   private readonly look: DustLook
   private readonly bridges: GameMap['bridges']
   private readonly random = createFxRandom(11)

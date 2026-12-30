@@ -259,3 +259,6 @@ export const TOON = {
   /** Where along the turn away from the camera the ink begins. */
   rimStart: 0.55,
 } as const
+
+/** How far the dark outline shell stands off a shape, in model units, by what it outlines. */
+export const OUTLINE = { unit: 0.07, creature: 0.08 } as const

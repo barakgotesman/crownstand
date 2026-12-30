@@ -127,8 +127,8 @@ describe('effects budget', () => {
     const world = walking(4)
     const dust = new DustRig(world.state.map)
     const effects = new EffectsRig()
-    // One mesh per pool or legacy shape; the whole scene shares a budget of about 120 (see drawCalls.test.ts).
-    expect(dust.group.children.length + effects.group.children.length).toBeLessThanOrEqual(10)
+    // One mesh per pool or shape (including the flash and glint pools of light); the whole scene shares a budget (see drawCalls.test.ts).
+    expect(dust.group.children.length + effects.group.children.length).toBeLessThanOrEqual(12)
     dust.dispose()
     effects.dispose()
   })

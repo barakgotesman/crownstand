@@ -149,7 +149,7 @@ export class GlowRig {
   /** An additive instanced mesh of glow sprites with its own texture. */
   private sprites(kind: GlowKind, capacity: number): InstancedMesh {
     const texture = glowTexture(kind)
-    const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, blending: AdditiveBlending })
+    const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending })
     const mesh = new InstancedMesh(this.geometry, material, capacity)
     mesh.frustumCulled = false
     mesh.count = 0

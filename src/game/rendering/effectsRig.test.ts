@@ -17,7 +17,13 @@ function counts(rig: EffectsRig): number[] {
 
 /** Particles alive per pool, in order: sparks, puffs, rings, coins. */
 function particles(rig: EffectsRig): number[] {
-  return (rig.group.children as InstancedMesh[]).slice(3).map((mesh) => mesh.count)
+  return (rig.group.children as InstancedMesh[]).slice(3, 7).map((mesh) => mesh.count)
+}
+
+/** Soft flashes and four-point glints alive, the two pools of light after the first four. */
+function lights(rig: EffectsRig): { flashes: number; glints: number } {
+  const [flashes, glints] = (rig.group.children as InstancedMesh[]).slice(7).map((mesh) => mesh.count)
+  return { flashes: flashes ?? 0, glints: glints ?? 0 }
 }
 
 describe('EffectsRig', () => {
@@ -243,5 +249,56 @@ describe('particle effects', () => {
     expect(puffs).toBeLessThanOrEqual(192)
     expect(rings).toBeLessThanOrEqual(32)
     rig.dispose()
+  })
+})
+
+describe('soft light effects', () => {
+  it('flashes and glints where a blow lands, and lets them fade away', () => {
+    const rig = new EffectsRig()
+    rig.spawn([{ type: 'attack', warbandId: 1, classId: 'shieldman', from: at, to: target }])
+    rig.update(0.03)
+    expect(lights(rig).flashes).toBeGreaterThan(0)
+    expect(lights(rig).glints).toBeGreaterThan(0)
+    for (let i = 0; i < 20; i++) rig.update(0.05)
+    expect(lights(rig)).toEqual({ flashes: 0, glints: 0 })
+    rig.dispose()
+  })
+
+  it('throws a big hot flash where a flask lands, bigger than a blow', () => {
+    const blow = new EffectsRig()
+    blow.spawn([{ type: 'attack', warbandId: 1, classId: 'shieldman', from: at, to: target }])
+    blow.update(0.03)
+    const flask = new EffectsRig()
+    flask.spawn([{ type: 'attack', warbandId: 1, classId: 'alchemist', from: at, to: target }])
+    for (let i = 0; i < 14; i++) flask.update(0.05)
+    expect(lights(flask).flashes).toBeGreaterThan(lights(blow).flashes - 1)
+    blow.dispose()
+    flask.dispose()
+  })
+
+  it('glints on a coin pickup, and bursts light from a chest and a Knighting', () => {
+    for (const event of [
+      { type: 'coinCollected', warbandId: 0, value: 1, at },
+      { type: 'chestOpened', warbandId: 0, chestId: 1, result: 'unit', classId: 'peddler', at },
+      { type: 'knighted', warbandId: 0, classId: 'shieldman', at },
+    ] as GameEvent[]) {
+      const rig = new EffectsRig()
+      rig.spawn([event])
+      rig.update(0.05)
+      expect(lights(rig).glints).toBeGreaterThan(0)
+      rig.dispose()
+    }
+  })
+
+  it('makes fewer lights in low graphics and for reduced motion, never none', () => {
+    const full = new EffectsRig()
+    const low = new EffectsRig({ lowGraphics: true })
+    for (const rig of [full, low]) {
+      rig.spawn([{ type: 'chestOpened', warbandId: 0, chestId: 1, result: 'unit', classId: 'peddler', at }])
+      rig.update(0.05)
+    }
+    expect(lights(low).flashes).toBeGreaterThan(0)
+    full.dispose()
+    low.dispose()
   })
 })

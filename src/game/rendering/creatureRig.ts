@@ -14,7 +14,8 @@ import {
 } from './creaturePoses'
 import { CREATURE_LOOK, buildCreatureModel, type CreatureModel } from './models/creatures'
 import { aboutPivot, aboutPivotSquashed } from './pivot'
-import { createToonMaterial, disposeToon } from './toon'
+import { attachOutline, createOutlineMaterial, createToonMaterial, disposeToon } from './toon'
+import { OUTLINE } from '@/styles/tokens'
 
 /** Most creatures of one kind drawn at once, counting those still toppling over. */
 export const CREATURE_CAPACITY = 32
@@ -62,6 +63,8 @@ interface Ghost {
 interface KindRig {
   model: CreatureModel
   meshes: Partial<Record<CreaturePart, InstancedMesh>>
+  /** Dark outline shells around the body, which carries the creature's silhouette. */
+  outlines: InstancedMesh[]
   count: number
 }
 
@@ -84,6 +87,7 @@ function turnToward(heading: number, target: number, delta: number): number {
  */
 export class CreatureRig {
   private readonly material = createToonMaterial()
+  private readonly outlineMaterial = createOutlineMaterial(OUTLINE.creature)
   private readonly geometries: BufferGeometry[] = []
   private readonly kinds = new Map<CreatureKind, KindRig>()
   private readonly tracked = new Map<number, Tracked>()
@@ -107,7 +111,15 @@ export class CreatureRig {
         parent.add(mesh)
         meshes[name] = mesh
       }
-      this.kinds.set(kind, { model, meshes, count: 0 })
+      const outlines: InstancedMesh[] = []
+      const body = meshes.body
+      if (body) {
+        const hull = attachOutline(body, this.outlineMaterial)
+        this.geometries.push(hull.geometry)
+        parent.add(hull)
+        outlines.push(hull)
+      }
+      this.kinds.set(kind, { model, meshes, outlines, count: 0 })
     }
   }
 
@@ -170,6 +182,8 @@ export class CreatureRig {
         mesh.count = rig.count
         mesh.instanceMatrix.needsUpdate = true
       }
+      // An outline shares its shape's matrices, so it only needs the same count.
+      for (const hull of rig.outlines) hull.count = rig.count
     }
     for (const id of this.tracked.keys()) if (!seen.has(id)) this.tracked.delete(id)
   }
@@ -226,7 +240,12 @@ export class CreatureRig {
   dispose(): void {
     for (const geometry of this.geometries) geometry.dispose()
     disposeToon(this.material)
+    this.outlineMaterial.dispose()
     for (const rig of this.kinds.values()) {
+      for (const hull of rig.outlines) {
+        hull.dispose()
+        this.parent.remove(hull)
+      }
       for (const mesh of Object.values(rig.meshes)) {
         mesh.dispose()
         this.parent.remove(mesh)
