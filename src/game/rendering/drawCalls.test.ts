@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { Object3D } from 'three'
+import { BIOME_IDS } from '../config/biomes'
+import { generateMap } from '../mapgen'
+import { EffectsRig } from './effectsRig'
+import { HealthBars } from './healthBars'
+import { MapRig } from './mapRig'
+import { PropRig } from './propRig'
+import { UnitRig } from './unitRig'
+import { WarbandRings } from './warbandRing'
+
+/**
+ * Draw calls the whole 3D scene may cost. CLAUDE.md allows about 150 per match; the ground, the
+ * Tide ring and the price labels use a few more, so the instanced rigs together stay under 120.
+ */
+const RIG_BUDGET = 120
+
+/** Counts the meshes a rig puts in the scene, one draw call each (they are all instanced or single). */
+function drawCalls(group: Object3D): number {
+  return group.children.length
+}
+
+describe('draw-call budget', () => {
+  it.each(BIOME_IDS)('keeps every rig together under the budget in %s', (biome) => {
+    const rigs = [new UnitRig(), new PropRig(), new MapRig(generateMap(5, biome)), new EffectsRig(), new WarbandRings(), new HealthBars()]
+    const total = rigs.reduce((sum, rig) => sum + drawCalls(rig.group), 0)
+    expect(total).toBeLessThan(RIG_BUDGET)
+    for (const rig of rigs) rig.dispose()
+  })
+
+  it('says where the calls go, so a regression is easy to place', () => {
+    const units = new UnitRig()
+    const props = new PropRig()
+    // The unit rig is the biggest spender; each class has torso, legs, head, weapon and off-hand layers.
+    expect(drawCalls(units.group)).toBeGreaterThan(drawCalls(props.group))
+    units.dispose()
+    props.dispose()
+  })
+})

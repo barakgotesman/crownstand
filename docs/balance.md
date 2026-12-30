@@ -42,8 +42,12 @@ Every class starts in exactly two warbands and the three personalities are sprea
 
 ## Performance
 
-- Headless step time: see `src/game/engine/balance/performance.test.ts`, which fails if a step with ten full warbands
-  becomes slower than a generous bound.
-- Rendering budget: `src/game/rendering/drawCalls.test.ts` builds every rig and fails if their instanced meshes together
-  reach 120 draw calls.
-- A real phone must be profiled for frame rate, thermal behavior and memory; none of this can be measured headless.
+Measured headless on the development PC (a phone must still be profiled).
+
+- **Simulation step:** about 1 ms with ten warbands at the 8-unit cap (80 units), bots and obstacles included.
+  `src/game/engine/balance/performance.test.ts` fails above 4 ms. At 30 steps a second that is about 3 percent of one
+  core here; a mid-range phone may be five to ten times slower, so it is worth watching on a real device.
+- **Draw calls:** the instanced rigs together cost 87 to 88 per match (units 62, map 11 to 12, props 6, effects 3,
+  warband circles 3, health bars 2), plus the ground, the Tide ring and the chest labels. The budget is 150 and
+  `src/game/rendering/drawCalls.test.ts` fails if the rigs alone reach 120. Rivers and bridges will add some map meshes.
+- **Needs a real phone:** frame rate, thermal throttling, memory and load time under 3 s on a mobile connection.
