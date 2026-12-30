@@ -144,6 +144,19 @@ export const WATER_LOOK = {
 } as const
 
 
+/** The Cinder Tide: flame tongues from dark red to a white-gold core, scorched ash and glowing cracks. */
+export const TIDE_LOOK = {
+  flameOuter: '#d8341a',
+  flameMid: '#ff7a2e',
+  flameCore: '#ffd24a',
+  flameTip: '#fff0b0',
+  ash: '#1f1612',
+  ashLight: '#3b2a22',
+  crack: '#ff7a1f',
+  emberCool: '#ff9a3c',
+  emberHot: '#ffe08a',
+} as const
+
 /** Turns a camelCase token name into a CSS variable name. */
 function cssName(name: string): string {
   return name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)

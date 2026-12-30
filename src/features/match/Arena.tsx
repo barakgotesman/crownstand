@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { MathUtils, PerspectiveCamera, type DirectionalLight, type Fog, type HemisphereLight, type Mesh } from 'three'
+import { MathUtils, PerspectiveCamera, type DirectionalLight, type Fog, type HemisphereLight } from 'three'
 import { MATCH, TIDE } from '@/game/config/match'
 import { CAMERA, cameraPose, initCamera, introPose, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { EffectsRig } from '@/game/rendering/effectsRig'
@@ -11,8 +11,9 @@ import { moodFor, tideProgress } from '@/game/rendering/lighting'
 import { MapRig } from '@/game/rendering/mapRig'
 import { ShadowRig } from '@/game/rendering/shadowRig'
 import { SkyRig } from '@/game/rendering/skyRig'
-import { BIOME_LOOK, UI_COLORS } from '@/styles/tokens'
+import { BIOME_LOOK } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
+import { TideRig } from '@/game/rendering/tideRig'
 import { WarbandRings } from '@/game/rendering/warbandRing'
 import type { GameEvent, Warband } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
@@ -42,7 +43,6 @@ interface ArenaProps {
  * @param props - The running match and an optional event listener.
  */
 export function Arena({ controller, onEvents }: ArenaProps) {
-  const tideRef = useRef<Mesh>(null)
   const lowGraphics = useSettingsStore((s) => s.settings.graphics === 'low')
   const motionReduced = useReducedMotion()
   const effects = useMemo(() => new EffectsRig({ lowGraphics, reducedMotion: motionReduced }), [lowGraphics, motionReduced])
@@ -50,6 +50,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const world = useMemo(() => new MapRig(controller.state.map), [controller])
   const props = useMemo(() => new PropRig(controller.state.map.biome), [controller])
   const rings = useMemo(() => new WarbandRings(), [])
+  const tide = useMemo(() => new TideRig(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1), [])
   const bars = useMemo(() => new HealthBars(), [])
   const sky = useMemo(() => new SkyRig(), [])
   const shadows = useMemo(() => new ShadowRig(controller.state.map), [controller])
@@ -88,11 +89,12 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       effects.dispose()
       world.dispose()
       rings.dispose()
+      tide.dispose()
       bars.dispose()
       sky.dispose()
       shadows.dispose()
     },
-    [units, props, effects, world, rings, bars, sky, shadows],
+    [units, props, effects, world, rings, tide, bars, sky, shadows],
   )
 
   useFrame(({ camera: view, scene }, delta) => {
@@ -138,12 +140,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     }
     sky.follow(view.position)
 
-    const tide = tideRef.current
-    if (tide) {
-      const r = Math.max(0.01, state.tide.radius)
-      tide.position.set(state.tide.center.x, 0.05, state.tide.center.z)
-      tide.scale.set(r, r, 1)
-    }
+    tide.draw(state, state.time + alpha / 30, delta)
 
     // Set the lens once; later frames only follow the warband.
     if (view instanceof PerspectiveCamera && view.fov !== CAMERA.fov) {
@@ -187,11 +184,8 @@ export function Arena({ controller, onEvents }: ArenaProps) {
         <meshStandardMaterial color={look.ground} flatShading />
       </mesh>
 
-      {/* The Cinder Tide: a translucent band that starts at the circle edge and runs outward. */}
-      <mesh ref={tideRef} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1, 12, 96]} />
-        <meshBasicMaterial color={UI_COLORS.fire} transparent opacity={0.85} depthWrite={false} />
-      </mesh>
+      {/* The Cinder Tide: a wall of flames on the edge of the safe circle, with scorched ground. */}
+      <primitive object={tide.group} />
 
       <primitive object={world.group} />
       <primitive object={shadows.group} />
