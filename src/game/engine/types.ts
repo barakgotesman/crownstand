@@ -21,6 +21,8 @@ export interface Unit {
   /** Position one step ago, for render interpolation. */
   prev: Vec2
   cooldown: number
+  /** Where the foe this unit is fighting stands, while its warband stands still; null otherwise. The view turns the unit toward it. */
+  target: Vec2 | null
 }
 
 export interface Warband {
@@ -44,6 +46,8 @@ export interface Warband {
   routed: boolean
   /** 1 is the winner. 0 while still in the match. */
   placement: number
+  /** Enemy warband the units fight first when they can, picked by a tap; null for none. */
+  focus: number | null
 }
 
 export interface Chest {
@@ -84,7 +88,7 @@ export type ChestResult = 'unit' | 'rank'
 export type GameEvent =
   | { type: 'chestOpened'; warbandId: number; chestId: number; result: ChestResult; classId: ClassId; at: Vec2 }
   | { type: 'knighted'; warbandId: number; classId: ClassId }
-  | { type: 'attack'; warbandId: number | null; classId: ClassId | CreatureKind; from: Vec2; to: Vec2 }
+  | { type: 'attack'; warbandId: number | null; classId: ClassId | CreatureKind; from: Vec2; to: Vec2; targetUnitId?: number }
   | { type: 'heal'; warbandId: number; from: Vec2; to: Vec2 }
   | { type: 'unitDied'; warbandId: number; unitId: number; classId: ClassId; knight: boolean; at: Vec2 }
   | { type: 'creatureDied'; creatureId: number; kind: CreatureKind; at: Vec2 }
@@ -101,6 +105,8 @@ export interface Command {
   march: boolean
   /** Open the nearest chest in reach if the warband can afford it. */
   openChest: boolean
+  /** Enemy warband to fight first, null to drop the focus; left out to keep it as it is. */
+  focus?: number | null
 }
 
 export type Commands = ReadonlyMap<number, Command>

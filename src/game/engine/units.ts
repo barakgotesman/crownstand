@@ -21,6 +21,7 @@ export function makeUnit(state: GameState, warband: Warband, classId: ClassId, k
     pos: { ...pos },
     prev: { ...pos },
     cooldown: 0,
+    target: null,
   }
 }
 

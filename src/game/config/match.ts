@@ -5,6 +5,10 @@ export const MATCH = {
   warbandCount: 10,
   arenaRadius: 40,
   startCoin: 5,
+  /** A tap picks an enemy warband when one of its units stands this close to the tapped spot. */
+  focusPickRadius: 4,
+  /** A focus on an enemy warband is let go once that warband is further than this away. */
+  focusMaxDistance: 30,
   /** Radius of a walking unit, for bumping into obstacles. */
   bodyRadius: 0.6,
   /** Health an ember pit burns off a unit standing in it, per second. */

@@ -3,6 +3,7 @@ import { tryOpenChest } from './chests'
 import { removeDead, runCombat } from './combat'
 import { updateCreatures } from './creatures'
 import { applyEmberDamage } from './ground'
+import { applyFocus } from './focus'
 import { moveLeader, updateFormation } from './movement'
 import { applyTideDamage, updateTide } from './tide'
 import type { Command, Commands, GameEvent, GameState, Warband } from './types'
@@ -90,7 +91,9 @@ export function stepMatch(state: GameState, commands: Commands, dt: number = MAT
 
   for (const warband of state.warbands) {
     if (warband.routed) continue
-    moveLeader(state, warband, commands.get(warband.id) ?? IDLE_COMMAND, dt)
+    const command = commands.get(warband.id) ?? IDLE_COMMAND
+    applyFocus(state, warband, command)
+    moveLeader(state, warband, command, dt)
     updateFormation(state, warband, dt)
   }
   updateCreatures(state, dt)

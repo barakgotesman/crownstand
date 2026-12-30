@@ -50,14 +50,22 @@ export function runCombat(state: GameState, dt: number): void {
     if (warband.routed) continue
     for (const unit of warband.units) {
       unit.cooldown = Math.max(0, unit.cooldown - dt)
-      if (warband.moving || unit.cooldown > 0) continue
-      act(state, warband, unit)
+      if (warband.moving) {
+        unit.target = null
+        continue
+      }
+      // Remember the foe, ready or not, so the view can turn the unit toward it between blows.
+      const { range } = statsFor(unit.classId, warband.ranks[unit.classId], unit.knight)
+      const foe = nearestEnemy(state, warband.id, unit.pos, range, warband.focus)
+      unit.target = foe ? { ...foe.pos } : null
+      if (unit.cooldown > 0) continue
+      act(state, warband, unit, foe)
     }
   }
 }
 
 /** One unit's action: heal the most wounded ally, otherwise strike the best foe in range. */
-function act(state: GameState, warband: Warband, unit: Unit): void {
+function act(state: GameState, warband: Warband, unit: Unit, target: Target | null): void {
   const stats = statsFor(unit.classId, warband.ranks[unit.classId], unit.knight)
 
   if (stats.heal > 0) {
@@ -70,7 +78,6 @@ function act(state: GameState, warband: Warband, unit: Unit): void {
     }
   }
 
-  const target = nearestEnemy(state, warband.id, unit.pos, stats.range)
   if (!target) return
   hit(target, stats.damage)
   if (stats.splash > 0) splashDamage(state, warband.id, target, stats.splash, stats.damage)
@@ -85,6 +92,7 @@ function act(state: GameState, warband: Warband, unit: Unit): void {
     classId: unit.classId,
     from: { ...unit.pos },
     to: { ...target.pos },
+    targetUnitId: target.kind === 'unit' ? target.unit.id : undefined,
   })
 }
 

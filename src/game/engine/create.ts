@@ -81,6 +81,7 @@ export function createMatch(options: MatchOptions): GameState {
       burning: false,
       routed: false,
       placement: 0,
+      focus: null,
     }
     warband.units.push(makeUnit(state, warband, classId, false, leader))
     state.warbands.push(warband)

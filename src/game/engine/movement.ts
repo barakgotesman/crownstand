@@ -59,7 +59,7 @@ export function updateFormation(state: GameState, warband: Warband, dt: number):
       return
     }
     const { range } = statsFor(unit.classId, warband.ranks[unit.classId], unit.knight)
-    const target = nearestEnemy(state, warband.id, unit.pos, range + MATCH.lungeLeash)
+    const target = nearestEnemy(state, warband.id, unit.pos, range + MATCH.lungeLeash, warband.focus)
     if (!target) {
       stepAround(state.map, unit.pos, slot, MATCH.formationSpeed * dt)
       pushOutOfObstacles(unit.pos, state.map)
