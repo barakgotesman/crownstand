@@ -1,5 +1,6 @@
 import { TIDE } from '../config/match'
 import { chestPrice } from './chests'
+import { scoreboard, type ScoreRow } from './scoreboard'
 import type { GameState } from './types'
 
 /** The small, cheap-to-copy view of a match the HUD reads a few times per second. */
@@ -14,6 +15,8 @@ export interface HudSnapshot {
   march: number
   routed: boolean
   placement: number
+  /** The strongest warbands by power, with the player's own line always included. */
+  scoreboard: ScoreRow[]
 }
 
 /**
@@ -35,5 +38,6 @@ export function hudSnapshot(state: GameState, warbandId: number): HudSnapshot {
     march: warband.march,
     routed: warband.routed,
     placement: warband.placement,
+    scoreboard: scoreboard(state, warbandId),
   }
 }

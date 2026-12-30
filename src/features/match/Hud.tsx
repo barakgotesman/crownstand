@@ -3,6 +3,7 @@ import { MATCH } from '@/game/config/match'
 import type { HudSnapshot } from '@/game/engine/snapshot'
 import { t } from '@/i18n'
 import type { MatchController } from './matchController'
+import { Scoreboard } from './Scoreboard'
 
 interface HudProps {
   snapshot: HudSnapshot | null
@@ -65,6 +66,8 @@ export function Hud({ snapshot, controller, onLeave, onPause }: HudProps) {
           </button>
         </div>
       </div>
+
+      <Scoreboard rows={snapshot.scoreboard} />
 
       {snapshot.burning && (
         <p className="relative self-center rounded-lg bg-fire px-4 py-2 font-heading font-bold text-wood">{t('hud.burning')}</p>

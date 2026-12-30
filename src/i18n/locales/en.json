@@ -121,5 +121,7 @@
   "pause.leave": "Leave the battle",
   "hint.move": "Touch and drag to move",
   "hint.fight": "Stand still to fight",
-  "hint.chest": "Walk to a chest with enough coin"
+  "hint.chest": "Walk to a chest with enough coin",
+  "hud.scoreboard": "Strongest warbands",
+  "hud.you": "You"
 }
