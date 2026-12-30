@@ -1,7 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, type InstancedMesh, type Mesh } from 'three'
-import { ProjectilePool, syncArena, CAPACITY, type ArenaMeshes } from '@/game/rendering/arenaView'
+import { ProjectilePool, CAPACITY } from '@/game/rendering/arenaView'
+import { PropRig } from '@/game/rendering/propRig'
 import type { GameEvent } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
 import { PLAYER_ID, type MatchController } from './matchController'
@@ -21,14 +22,11 @@ interface ArenaProps {
  * @param props - The running match and an optional event listener.
  */
 export function Arena({ controller, onEvents }: ArenaProps) {
-  const coinRef = useRef<InstancedMesh>(null)
-  const chestRef = useRef<InstancedMesh>(null)
-  const impRef = useRef<InstancedMesh>(null)
-  const boarRef = useRef<InstancedMesh>(null)
   const boltRef = useRef<InstancedMesh>(null)
   const tideRef = useRef<Mesh>(null)
   const bolts = useMemo(() => new ProjectilePool(), [])
   const units = useMemo(() => new UnitRig(), [])
+  const props = useMemo(() => new PropRig(), [])
   const camera = useThree((s) => s.camera)
 
   // Start the camera on the player so there is no swoop on the first frame.
@@ -40,21 +38,25 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   }, [camera, controller])
 
   // Free the models' geometry and materials when the match ends.
-  useEffect(() => () => units.dispose(), [units])
+  useEffect(
+    () => () => {
+      units.dispose()
+      props.dispose()
+    },
+    [units, props],
+  )
 
   useFrame(({ camera: view }, delta) => {
     const events = controller.advance(delta)
     onEvents?.(events)
     bolts.spawn(events)
 
-    const meshes = [coinRef, chestRef, impRef, boarRef, boltRef].map((r) => r.current)
-    const [coins, chests, imps, boars, projectiles] = meshes
-    if (!coins || !chests || !imps || !boars || !projectiles) return
-    const arena: ArenaMeshes = { coins, chests, imps, boars, projectiles }
+    const projectiles = boltRef.current
+    if (!projectiles) return
 
     const { state, alpha } = controller
-    syncArena(state, alpha, arena)
     units.draw(state, alpha, delta)
+    props.draw(state, alpha, delta)
     bolts.update(delta, projectiles)
 
     const tide = tideRef.current
@@ -101,26 +103,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       </mesh>
 
       <primitive object={units.group} />
-
-      <instancedMesh ref={coinRef} args={[undefined, undefined, CAPACITY.coins]} frustumCulled={false}>
-        <cylinderGeometry args={[0.35, 0.35, 0.1, 10]} />
-        <meshStandardMaterial color="#f2c14e" flatShading />
-      </instancedMesh>
-
-      <instancedMesh ref={chestRef} args={[undefined, undefined, CAPACITY.chests]} frustumCulled={false}>
-        <boxGeometry args={[1.4, 0.9, 1]} />
-        <meshStandardMaterial color="#8a5a2b" flatShading />
-      </instancedMesh>
-
-      <instancedMesh ref={impRef} args={[undefined, undefined, CAPACITY.imps]} frustumCulled={false}>
-        <sphereGeometry args={[0.5, 8, 6]} />
-        <meshStandardMaterial color="#7a4e8c" flatShading />
-      </instancedMesh>
-
-      <instancedMesh ref={boarRef} args={[undefined, undefined, CAPACITY.boars]} frustumCulled={false}>
-        <boxGeometry args={[1.8, 1.4, 2.8]} />
-        <meshStandardMaterial color="#3d2b24" flatShading />
-      </instancedMesh>
+      <primitive object={props.group} />
 
       <instancedMesh ref={boltRef} args={[undefined, undefined, CAPACITY.projectiles]} frustumCulled={false}>
         <sphereGeometry args={[0.18, 6, 5]} />

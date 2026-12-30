@@ -47,4 +47,13 @@ export const MODEL_COLORS = {
   feather: '#c0453a',
   lantern: '#ffcf6a',
   wax: '#f3e7c9',
+  coin: '#f2c14e',
+  coinDark: '#c99a2e',
+  imp: '#7a4e8c',
+  impDark: '#563a66',
+  glow: '#ffd24a',
+  boar: '#4a3328',
+  boarMane: '#2b1d17',
+  tusk: '#efe6d0',
+  ember: '#ff7a2e',
 } as const

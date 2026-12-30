@@ -1,17 +1,8 @@
 import { Color, Object3D, type InstancedMesh } from 'three'
-import { MATCH } from '../config/match'
-import type { GameEvent, GameState, Vec2 } from '../engine/types'
+import type { GameEvent, Vec2 } from '../engine/types'
 
-/** Capacity of each instanced mesh; the engine never exceeds these. */
-export const CAPACITY = { coins: 320, chests: 24, imps: 24, boars: 4, projectiles: 64 } as const
-
-export interface ArenaMeshes {
-  coins: InstancedMesh
-  chests: InstancedMesh
-  imps: InstancedMesh
-  boars: InstancedMesh
-  projectiles: InstancedMesh
-}
+/** Capacity of the bolt mesh; the pool never spawns more. */
+export const CAPACITY = { projectiles: 64 } as const
 
 const dummy = new Object3D()
 const tint = new Color()
@@ -35,34 +26,6 @@ function commit(mesh: InstancedMesh, count: number): void {
   mesh.count = count
   mesh.instanceMatrix.needsUpdate = true
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-}
-
-/**
- * Copies coins, chests and creatures onto their instanced meshes, interpolating between steps.
- * Runs every frame and touches no React state.
- * @param state - Match state to draw.
- * @param alpha - Progress between the last two steps (0 to 1).
- * @param meshes - The instanced meshes to fill.
- */
-export function syncArena(state: GameState, alpha: number, meshes: ArenaMeshes): void {
-  const time = state.time + alpha * MATCH.dt
-
-  state.coins.forEach((coin, i) => place(meshes.coins, i, coin.pos.x, 0.6 + Math.sin(time * 3 + coin.id) * 0.1, coin.pos.z, 1, 1, time * 3))
-  commit(meshes.coins, state.coins.length)
-
-  state.chests.forEach((chest, i) => place(meshes.chests, i, chest.pos.x, 0.45, chest.pos.z, 1))
-  commit(meshes.chests, state.chests.length)
-
-  let imps = 0
-  let boars = 0
-  for (const creature of state.creatures) {
-    const x = blend(creature.prev.x, creature.pos.x, alpha)
-    const z = blend(creature.prev.z, creature.pos.z, alpha)
-    if (creature.kind === 'imp') place(meshes.imps, imps++, x, 0.5, z, 1)
-    else place(meshes.boars, boars++, x, 0.8, z, 1)
-  }
-  commit(meshes.imps, imps)
-  commit(meshes.boars, boars)
 }
 
 interface Projectile {
