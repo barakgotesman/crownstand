@@ -15,6 +15,7 @@ import { ShadowRig } from '@/game/rendering/shadowRig'
 import { SkyRig } from '@/game/rendering/skyRig'
 import { PropRig } from '@/game/rendering/propRig'
 import { TideRig } from '@/game/rendering/tideRig'
+import { WeatherRig } from '@/game/rendering/weatherRig'
 import { WarbandRings } from '@/game/rendering/warbandRing'
 import type { GameEvent, Warband } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
@@ -54,6 +55,10 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const ground = useMemo(() => new GroundRig(controller.state.map, lowGraphics ? 0.6 : 1), [controller, lowGraphics])
   const props = useMemo(() => new PropRig(controller.state.map.biome), [controller])
   const rings = useMemo(() => new WarbandRings(), [])
+  const weather = useMemo(
+    () => new WeatherRig(controller.state.map.biome, { quality: lowGraphics ? 'low' : 'high', reducedMotion: motionReduced }),
+    [controller, lowGraphics, motionReduced],
+  )
   const tide = useMemo(() => new TideRig(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1), [])
   const bars = useMemo(() => new HealthBars(), [])
   const sky = useMemo(() => new SkyRig(), [])
@@ -65,6 +70,9 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
   const sceneCamera = useThree((s) => s.camera)
 
+
+  // The weather is rebuilt when the quality or motion setting changes, so it frees itself.
+  useEffect(() => () => weather.dispose(), [weather])
 
   // Let a tap on the screen find the ground under it, so the player can pick an enemy warband.
   useEffect(() => {
@@ -149,6 +157,8 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     sky.follow(view.position)
 
     tide.draw(state, state.time + alpha / 30, delta)
+    const eye = focusOf(state.warbands)?.leader
+    if (eye) weather.draw(eye, state.time + alpha / 30, view.quaternion)
 
     // Set the lens once; later frames only follow the warband.
     if (view instanceof PerspectiveCamera && view.fov !== CAMERA.fov) {
@@ -189,6 +199,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
 
       {/* The Cinder Tide: a wall of flames on the edge of the safe circle, with scorched ground. */}
       <primitive object={tide.group} />
+      <primitive object={weather.group} />
 
       <primitive object={world.group} />
       <primitive object={shadows.group} />

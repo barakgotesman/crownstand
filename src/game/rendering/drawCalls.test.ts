@@ -8,7 +8,9 @@ import { HealthBars } from './healthBars'
 import { MapRig } from './mapRig'
 import { PropRig } from './propRig'
 import { TideRig } from './tideRig'
+import { TideRig } from './tideRig'
 import { UnitRig } from './unitRig'
+import { WeatherRig } from './weatherRig'
 import { WeatherRig } from './weatherRig'
 import { WarbandRings } from './warbandRing'
 
@@ -26,7 +28,7 @@ function drawCalls(group: Object3D): number {
 
 describe('draw-call budget', () => {
   it.each(BIOME_IDS)('keeps every rig together under the budget in %s', (biome) => {
-    const rigs = [new UnitRig(), new PropRig(biome), new MapRig(generateMap(5, biome)), new GroundRig(generateMap(5, biome)), new EffectsRig(), new WarbandRings(), new HealthBars(), new TideRig(), new WeatherRig(biome, { quality: 'high', reducedMotion: false })]
+    const rigs = [new UnitRig(), new PropRig(biome), new MapRig(generateMap(5, biome)), new GroundRig(generateMap(5, biome)), new EffectsRig(), new WarbandRings(), new HealthBars(), new TideRig(), new WeatherRig(biome, { quality: 'high', reducedMotion: false }), new TideRig(), new WeatherRig(biome, { quality: 'high', reducedMotion: false })]
     const total = rigs.reduce((sum, rig) => sum + drawCalls(rig.group), 0)
     expect(total).toBeLessThan(RIG_BUDGET)
     for (const rig of rigs) rig.dispose()
