@@ -5,6 +5,7 @@ import { generateMap, pickBiome } from '@/game/mapgen'
 import { moodFor } from '@/game/rendering/lighting'
 import { GroundRig } from '@/game/rendering/groundRig'
 import { MapRig } from '@/game/rendering/mapRig'
+import { advanceWind } from '@/game/rendering/windShader'
 import { BIOME_LOOK } from '@/styles/tokens'
 
 /** Seconds one lap of the drift takes; slow enough to feel like a held breath. */
@@ -34,6 +35,7 @@ function Battlefield({ biome, seed }: SceneProps) {
   const mood = moodFor(biome, 0)
 
   useFrame(({ camera, clock, gl }) => {
+    advanceWind(clock.elapsedTime, false)
     gl.toneMappingExposure = mood.exposure
     const angle = (clock.elapsedTime / LAP_SECONDS) * Math.PI * 2
     camera.position.set(Math.sin(angle) * CAMERA_RADIUS, CAMERA_HEIGHT + Math.sin(angle * 2) * 1.5, Math.cos(angle) * CAMERA_RADIUS)

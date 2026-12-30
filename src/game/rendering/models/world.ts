@@ -237,6 +237,9 @@ const LANDMARKS: Record<LandmarkKind, () => BufferGeometry[]> = {
     ...[2.2, 3.6].map((y) => box(0.5, 0.9, 0.1, S.ironDark, { at: [0, y, 1.32] })),
     box(0.9, 1.4, 0.2, S.woodDark, { at: [0, 0.9, 1.35] }),
     box(1.0, 0.25, 0.25, S.stoneDark, { at: [0, 1.7, 1.35] }),
+    // A faded banner on the belfry wall and a lamp by the door: both move in the wind.
+    box(0.5, 1.1, 0.04, S.banner, { at: [-0.95, 4.4, 1.34] }),
+    bead(0.15, S.lanternGlow, [0.9, 2.1, 1.5]),
     ball(0.5, S.moss, { at: [-1.2, 0.5, 1.2], scale: [1, 1.2, 0.6] }),
     ball(0.4, S.leaf, { at: [1.2, 2.2, 1.35], scale: [1, 1.5, 0.5] }),
     ball(0.35, S.moss, { at: [-1.3, 3.4, 1.35], scale: [1, 1.4, 0.5] }),
@@ -286,12 +289,54 @@ const LANDMARKS: Record<LandmarkKind, () => BufferGeometry[]> = {
   ],
 }
 
+const BANNER_COLOR = new Color(S.banner)
+const LANTERN_COLOR = new Color(S.lanternGlow)
+const pieceColor = new Color()
+
+/** Whether two colors match, allowing for the rounding of a color stored as 32-bit floats. */
+function sameColor(a: Color, b: Color): boolean {
+  return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) < 1e-3
+}
+/** Banners are thin cloth; the windmill's sails are a hair thicker, so they are told apart by it. */
+const CLOTH_THICKNESS = 0.045
+
 /**
- * Builds the landmark that stands at the middle of the arena.
+ * Says how much each vertex of a piece sways in the wind, as the `aSway` attribute: banners flutter
+ * at their free end, lanterns swing a little from their top, and everything else stays still.
+ * A piece is recognized by its color and shape, because the landmark pieces are baked and merged.
+ * @param piece - A baked landmark piece (changed in place).
+ */
+function tagSway(piece: BufferGeometry): void {
+  const positions = piece.getAttribute('position')
+  const colors = piece.getAttribute('color')
+  const weights = new Float32Array(positions.count)
+  pieceColor.fromBufferAttribute(colors, 0)
+  const banner = sameColor(pieceColor, BANNER_COLOR)
+  const lantern = sameColor(pieceColor, LANTERN_COLOR)
+  piece.computeBoundingBox()
+  const bounds = piece.boundingBox
+  if (bounds && (lantern || (banner && bounds.max.z - bounds.min.z <= CLOTH_THICKNESS))) {
+    const width = Math.max(bounds.max.x - bounds.min.x, 1e-3)
+    const height = Math.max(bounds.max.y - bounds.min.y, 1e-3)
+    // A tall banner hangs from its top edge; a wide one streams from its pole, free at the +x end.
+    const hangs = lantern || height >= width * 0.9
+    for (let i = 0; i < positions.count; i++) {
+      const w = hangs ? (bounds.max.y - positions.getY(i)) / height : (positions.getX(i) - bounds.min.x) / width
+      weights[i] = (lantern ? 0.35 : 1) * w
+    }
+  }
+  piece.setAttribute('aSway', new Float32BufferAttribute(weights, 1))
+}
+
+/**
+ * Builds the landmark that stands at the middle of the arena. Its banners and lanterns carry an
+ * `aSway` attribute so they can move in the wind while the building stays still.
  * @param kind - Landmark kind from the biome.
  */
 export function buildLandmark(kind: LandmarkKind): BufferGeometry {
-  return contactShade(merge(LANDMARKS[kind]()))
+  const pieces = LANDMARKS[kind]()
+  for (const piece of pieces) tagSway(piece)
+  return contactShade(merge(pieces))
 }
 
 /** A flat disc of special ground, one unit in radius; it is scaled to each patch. */
@@ -440,6 +485,9 @@ export function buildWaterRibbon(water: MapWater, look: WaterColors): BufferGeom
   const positions: number[] = []
   const colors: number[] = []
   const normals: number[] = []
+  const foams: number[] = []
+  /** How foamy the band being painted is; the water shader makes foam shimmer and pulse. */
+  let foamLevel = 0
   const half = water.width / 2
   const last = water.closed ? count : count - 1
 
@@ -464,6 +512,7 @@ export function buildWaterRibbon(water: MapWater, look: WaterColors): BufferGeom
       positions.push(corner[0], y, corner[1])
       normals.push(0, 1, 0)
       colors.push(bandColor.r, bandColor.g, bandColor.b)
+      foams.push(foamLevel)
     }
   }
 
@@ -485,8 +534,11 @@ export function buildWaterRibbon(water: MapWater, look: WaterColors): BufferGeom
 
   const seed = Math.round((points[0]?.x ?? 0) * 7 + (points[0]?.z ?? 0) * 13)
   band(-(half + 0.9), half + 0.9, 0.03, look.shore)
+  foamLevel = 1
   band(-(half + 0.3), half + 0.3, 0.045, look.foam)
+  foamLevel = 0.35
   band(-(half - 0.05), half - 0.05, 0.06, look.shallow)
+  foamLevel = 0
   band(-half * 0.72, half * 0.72, 0.075, look.surface)
   band(-half * 0.38, half * 0.38, 0.09, look.deep)
   // Short dashes drifting along the flow, each at its own sideways spot.
@@ -499,6 +551,7 @@ export function buildWaterRibbon(water: MapWater, look: WaterColors): BufferGeom
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3))
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  geometry.setAttribute('aFoam', new Float32BufferAttribute(foams, 1))
   return geometry
 }
 
@@ -559,4 +612,20 @@ export function buildShoreProp(biome: BiomeId): BufferGeometry {
     case 'ashenKeep':
       return merge([gem(0.2, C.char, { at: [0, 0.15, 0] }), gem(0.11, C.ember, { at: [0.18, 0.1, 0.1] })])
   }
+}
+
+/**
+ * A flat ring of white foam, drawn where a bridge's posts meet the water. It is one unit across and
+ * lies just above the water surface.
+ */
+export function buildFoamRing(): BufferGeometry {
+  const ring = merge(
+    Array.from({ length: 8 }, (_, i) => {
+      const angle = (i / 8) * Math.PI * 2
+      return box(0.34, 0.03, 0.16, '#ffffff', { at: [Math.cos(angle) * 0.5, 0.115, Math.sin(angle) * 0.5], rot: [0, -angle, 0] })
+    }),
+  )
+  // All of it is foam, so the water shader makes it shimmer and pulse like the foam along the banks.
+  ring.setAttribute('aFoam', new Float32BufferAttribute(new Float32Array(ring.getAttribute('position').count).fill(1), 1))
+  return ring
 }

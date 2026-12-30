@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { InstancedMesh, Mesh } from 'three'
+import { InstancedMesh, Mesh, type Material } from 'three'
 import { BIOME_IDS, BIOMES, type ObstacleKind } from '@/game/config/biomes'
 import { generateMap } from '@/game/mapgen'
 import { triangleCount } from '@/game/rendering/models/kit'
@@ -77,5 +77,34 @@ describe('water and bridges', () => {
     expect(distinctColors.size).toBeGreaterThan(10)
     a.dispose()
     b.dispose()
+  })
+})
+
+describe('MapRig living scenery', () => {
+  /** The program keys of the materials the rig's meshes use. */
+  const keys = (biome: 'kingsmead'): string[] => {
+    const rig = new MapRig(generateMap(5, biome))
+    const found = (rig.group.children as Mesh[]).map((mesh) => (mesh.material as Material).customProgramCacheKey())
+    rig.dispose()
+    return found
+  }
+
+  it('sways the plants and the landmark banners, and shimmers the water', () => {
+    const found = keys('kingsmead')
+    expect(found.some((key) => key.includes('wind-height'))).toBe(true)
+    expect(found.some((key) => key.includes('wind-attribute'))).toBe(true)
+    expect(found.some((key) => key.includes('water'))).toBe(true)
+  })
+
+  it('adds the foam rings of the bridge posts to the water without an extra draw call', () => {
+    const map = generateMap(5, 'kingsmead')
+    const rig = new MapRig(map)
+    const waterMeshes = (rig.group.children as Mesh[]).filter((mesh) => (mesh.material as Material).customProgramCacheKey().includes('water') && !(mesh instanceof InstancedMesh))
+    expect(waterMeshes).toHaveLength(map.water.length)
+    // The first ribbon carries four rings (96 triangles each) for every bridge on top of its own bands.
+    const first = waterMeshes[0]?.geometry.getAttribute('position').count ?? 0
+    const alone = new MapRig({ ...map, bridges: [] }).group.children.find((c) => (c as Mesh).material && ((c as Mesh).material as Material).customProgramCacheKey().includes('water')) as Mesh
+    expect(first).toBeGreaterThan(alone.geometry.getAttribute('position').count)
+    rig.dispose()
   })
 })

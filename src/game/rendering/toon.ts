@@ -1,4 +1,17 @@
-import { Color, DataTexture, MeshToonMaterial, NearestFilter, RedFormat, UnsignedByteType, type WebGLProgramParametersWithUniforms } from 'three'
+import {
+  BackSide,
+  BufferGeometry,
+  Color,
+  DataTexture,
+  Float32BufferAttribute,
+  InstancedMesh,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  NearestFilter,
+  RedFormat,
+  UnsignedByteType,
+  type WebGLProgramParametersWithUniforms,
+} from 'three'
 import { TOON } from '@/styles/tokens'
 
 /** How a toon material is drawn. */
@@ -76,4 +89,79 @@ export function createToonMaterial(options: ToonOptions = {}): MeshToonMaterial 
 export function disposeToon(material: MeshToonMaterial): void {
   material.gradientMap?.dispose()
   material.dispose()
+}
+
+/** Name of the per-vertex direction an outline shell grows along. */
+const SHELL_NORMAL = 'shellNormal'
+
+/** Positions closer than this count as the same corner when smoothing. */
+const WELD = 1e3
+
+/**
+ * Works out, for every vertex, the direction an outline shell should grow along: the average of the
+ * faces that meet at that corner. Faceted geometry has a different normal per face, which would tear
+ * the shell open at every edge, so corners that share a position share one direction.
+ * @param geometry - Non-indexed geometry with position and normal attributes.
+ * @returns Three numbers per vertex, unit length.
+ */
+export function smoothShellNormals(geometry: BufferGeometry): Float32Array {
+  const position = geometry.getAttribute('position')
+  const normal = geometry.getAttribute('normal')
+  const key = (i: number): string => `${Math.round(position.getX(i) * WELD)},${Math.round(position.getY(i) * WELD)},${Math.round(position.getZ(i) * WELD)}`
+  const sums = new Map<string, [number, number, number]>()
+  for (let i = 0; i < position.count; i++) {
+    const sum = sums.get(key(i)) ?? [0, 0, 0]
+    sum[0] += normal.getX(i)
+    sum[1] += normal.getY(i)
+    sum[2] += normal.getZ(i)
+    sums.set(key(i), sum)
+  }
+  const out = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = sums.get(key(i)) ?? [0, 1, 0]
+    const length = Math.hypot(x, y, z) || 1
+    out[i * 3] = x / length
+    out[i * 3 + 1] = y / length
+    out[i * 3 + 2] = z / length
+  }
+  return out
+}
+
+/**
+ * Makes the material that draws an outline shell: the shape pushed outward along its smoothed corner
+ * directions, painted solid ink, and drawn from the inside only, so what shows around a figure is a thin
+ * dark rim, the way a drawn outline looks.
+ * @param thickness - How far the shell stands off the shape, in model units.
+ * @param ink - Outline color.
+ */
+export function createOutlineMaterial(thickness: number, ink: string = TOON.ink): MeshBasicMaterial {
+  const material = new MeshBasicMaterial({ color: ink, side: BackSide })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uThickness = { value: thickness }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec3 ${SHELL_NORMAL};\nuniform float uThickness;`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position + normalize( ${SHELL_NORMAL} ) * uThickness;`)
+  }
+  material.customProgramCacheKey = () => `outline-${thickness}`
+  return material
+}
+
+/**
+ * Adds an outline shell to an instanced mesh. The shell reuses the mesh's vertex positions and its
+ * instance matrices, so it follows every instance for free and costs one more draw call, not more
+ * memory or per-frame work. Set its `count` to match the mesh's.
+ * @param mesh - The shape to outline.
+ * @param material - From `createOutlineMaterial`.
+ * @returns The shell mesh; add it to the scene and free its geometry with the rest of the rig's.
+ */
+export function attachOutline(mesh: InstancedMesh, material: MeshBasicMaterial): InstancedMesh {
+  const shell = new BufferGeometry()
+  shell.setAttribute('position', mesh.geometry.getAttribute('position'))
+  shell.setAttribute(SHELL_NORMAL, new Float32BufferAttribute(smoothShellNormals(mesh.geometry), 3))
+  const hull = new InstancedMesh(shell, material, mesh.instanceMatrix.count)
+  // One shared matrix buffer: whatever places the shape also places its outline.
+  hull.instanceMatrix = mesh.instanceMatrix
+  hull.frustumCulled = false
+  hull.count = 0
+  return hull
 }
