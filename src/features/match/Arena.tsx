@@ -5,6 +5,8 @@ import { MATCH, TIDE } from '@/game/config/match'
 import { CAMERA, cameraPose, initCamera, introPose, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { DustRig } from '@/game/rendering/dustRig'
 import { EffectsRig } from '@/game/rendering/effectsRig'
+import { setBillboardFacing } from '@/game/rendering/billboard'
+import { GlowRig } from '@/game/rendering/glowRig'
 import { useReducedMotion, useSettingsStore } from '@/features/settings/settingsStore'
 import { HealthBars } from '@/game/rendering/healthBars'
 import { groundPoint } from '@/game/rendering/groundPick'
@@ -17,6 +19,7 @@ import { PropRig } from '@/game/rendering/propRig'
 import { TideRig } from '@/game/rendering/tideRig'
 import { WeatherRig } from '@/game/rendering/weatherRig'
 import { WarbandRings } from '@/game/rendering/warbandRing'
+import { advanceWind } from '@/game/rendering/windShader'
 import type { GameEvent, Warband } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
 import { ChestLabels } from './ChestPriceLabels'
@@ -49,6 +52,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const motionReduced = useReducedMotion()
   const effects = useMemo(() => new EffectsRig({ lowGraphics, reducedMotion: motionReduced }), [lowGraphics, motionReduced])
   const dust = useMemo(() => new DustRig(controller.state.map, { lowGraphics, reducedMotion: motionReduced }), [controller, lowGraphics, motionReduced])
+  const glow = useMemo(() => new GlowRig(controller.state.map, { lowGraphics, reducedMotion: motionReduced }), [controller, lowGraphics, motionReduced])
   const units = useMemo(() => new UnitRig(), [])
   // Low graphics keeps a share of the scenery and uses coarser ground facets.
   const world = useMemo(() => new MapRig(controller.state.map, lowGraphics ? 0.4 : 1), [controller, lowGraphics])
@@ -100,6 +104,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       props.dispose()
       effects.dispose()
       dust.dispose()
+      glow.dispose()
       world.dispose()
       ground.dispose()
       rings.dispose()
@@ -108,10 +113,12 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       sky.dispose()
       shadows.dispose()
     },
-    [units, props, effects, dust, world, ground, rings, tide, bars, sky, shadows],
+    [units, props, effects, dust, glow, world, ground, rings, tide, bars, sky, shadows],
   )
 
-  useFrame(({ camera: view, scene, gl }, delta) => {
+  useFrame(({ camera: view, scene, gl, clock }, delta) => {
+    // Real time, so the grass and water keep moving while the match is paused.
+    advanceWind(clock.elapsedTime, motionReduced)
     controller.tickIntro(delta)
     const events = controller.advance(delta)
     onEvents?.(events)
@@ -128,8 +135,11 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     rings.draw(state, delta, state.time)
     bars.draw(state, alpha, view.quaternion)
     props.draw(state, alpha, delta)
+    // Glow sprites and particles are flat quads that face the camera.
+    setBillboardFacing(view.quaternion)
     effects.update(delta)
     dust.update(state, delta, near ?? { x: 0, z: 0 })
+    glow.update(state, state.time + alpha / 30, delta, near ?? { x: 0, z: 0 })
 
     // The mood follows the Tide: golden and bright while the circle is wide, harsh and red as it closes.
     // Colors are only reapplied when the Tide has moved a little, so this costs almost nothing.
@@ -214,6 +224,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       <primitive object={bars.group} />
       <primitive object={props.group} />
       <primitive object={dust.group} />
+      <primitive object={glow.group} />
       <primitive object={effects.group} />
       <ChestLabels controller={controller} />
     </>

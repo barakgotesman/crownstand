@@ -4,6 +4,7 @@ import { BIOME_IDS } from '../config/biomes'
 import { generateMap } from '../mapgen'
 import { DustRig } from './dustRig'
 import { EffectsRig } from './effectsRig'
+import { GlowRig } from './glowRig'
 import { GroundRig } from './groundRig'
 import { HealthBars } from './healthBars'
 import { MapRig } from './mapRig'
@@ -31,7 +32,7 @@ describe('draw-call budget', () => {
   it.each(BIOME_IDS)('keeps every rig together under the budget in %s', (biome) => {
     const map = generateMap(5, biome)
     const options = { lowGraphics: false, reducedMotion: false }
-    const rigs = [new UnitRig(), new PropRig(biome), new MapRig(map), new GroundRig(map), new EffectsRig(options), new DustRig(map, options), new ShadowRig(map), new SkyRig(), new WarbandRings(), new HealthBars(), new TideRig(), new WeatherRig(biome, { quality: 'high', reducedMotion: false })]
+    const rigs = [new UnitRig(), new PropRig(biome), new MapRig(map), new GroundRig(map), new EffectsRig(options), new DustRig(map, options), new GlowRig(map, options), new ShadowRig(map), new SkyRig(), new WarbandRings(), new HealthBars(), new TideRig(), new WeatherRig(biome, { quality: 'high', reducedMotion: false })]
     const total = rigs.reduce((sum, rig) => sum + drawCalls(rig.group), 0)
     expect(total).toBeLessThan(RIG_BUDGET)
     for (const rig of rigs) rig.dispose()
