@@ -3,7 +3,7 @@ import { InstancedMesh, Mesh } from 'three'
 import { BIOME_IDS, BIOMES, type ObstacleKind } from '@/game/config/biomes'
 import { generateMap } from '@/game/mapgen'
 import { triangleCount } from '@/game/rendering/models/kit'
-import { buildDecoration, buildLandmark, buildObstacle } from '@/game/rendering/models/world'
+import { buildCover, buildFeature, buildLandmark, buildObstacle } from '@/game/rendering/models/world'
 import { MapRig } from '@/game/rendering/mapRig'
 
 /** Budget for one prop; landmarks are single large pieces and get more room. */
@@ -19,7 +19,8 @@ describe('world models', () => {
 
   it.each(BIOME_IDS)('keeps the %s landmark and scenery inside budget', (id) => {
     expect(triangleCount(buildLandmark(BIOMES[id].landmark))).toBeLessThanOrEqual(LANDMARK_TRIANGLES)
-    expect(triangleCount(buildDecoration(id))).toBeLessThanOrEqual(PROP_TRIANGLES)
+    expect(triangleCount(buildCover(id))).toBeLessThanOrEqual(PROP_TRIANGLES)
+    expect(triangleCount(buildFeature(id))).toBeLessThanOrEqual(PROP_TRIANGLES)
   })
 })
 
@@ -31,8 +32,8 @@ describe.each(BIOME_IDS)('MapRig in %s', (biome) => {
     const meshes = rig.group.children.filter((c): c is InstancedMesh => c instanceof InstancedMesh)
     const kinds = new Set(map.obstacles.map((o) => o.kind))
     const total = meshes.reduce((sum, m) => sum + m.count, 0)
-    expect(total).toBeGreaterThanOrEqual(map.obstacles.length + map.paths.length + map.patches.length + map.bridges.length + map.decorations.length)
-    // One call per obstacle kind, plus the landmark, paths, patches, wheat, water, bridges, shore and scenery.
+    expect(total).toBeGreaterThanOrEqual(map.obstacles.length + map.bridges.length + map.decorations.length)
+    // One call per obstacle kind, plus the landmark, wheat, water, bridges, shore and scenery.
     expect(rig.group.children.length).toBeLessThanOrEqual(kinds.size + 12)
   })
 

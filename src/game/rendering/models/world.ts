@@ -1,103 +1,170 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import type { BiomeId, BridgeKind, LandmarkKind, ObstacleKind } from '../../config/biomes'
 import type { MapWater } from '../../mapgen/types'
-import { MODEL_COLORS as C } from '@/styles/tokens'
+import { MODEL_COLORS as C, SCENERY_COLORS } from '@/styles/tokens'
 import { ball, box, cone, cyl, gem, merge } from './kit'
 
-/** A pile of round leafy lumps for hedges and bushes. */
+/** Every color the world models use: the shared model colors plus the scenery colors. */
+const S = { ...C, ...SCENERY_COLORS }
+
+/** A tiny faceted ball (flowers, berries, lamp glass): few triangles, so it can be used freely. */
+function bead(r: number, color: string, at: [number, number, number]): BufferGeometry {
+  return ball(r, color, { at }, 4, 3)
+}
+
+/** A pile of round leafy lumps for hedges and bushes, in flower. */
 function leafy(width: number): BufferGeometry[] {
   return [
-    box(width, 0.9, 1.0, C.leafDark, { at: [0, 0.45, 0] }),
-    ball(0.6, C.leaf, { at: [-width / 3, 1.0, 0] }),
-    ball(0.65, C.leaf, { at: [0, 1.05, 0.05] }),
-    ball(0.6, C.leaf, { at: [width / 3, 1.0, 0] }),
+    box(width + 0.1, 0.2, 1.1, S.stone, { at: [0, 0.1, 0] }),
+    box(width, 0.9, 1.0, S.leafDark, { at: [0, 0.65, 0] }),
+    ball(0.6, S.leaf, { at: [-width / 3, 1.2, 0] }),
+    ball(0.65, S.leaf, { at: [0, 1.25, 0.05] }),
+    ball(0.6, S.leaf, { at: [width / 3, 1.2, 0] }),
+    bead(0.11, S.flowerRed, [-0.75, 1.55, 0.45]),
+    bead(0.11, S.flowerWhite, [0.35, 1.7, 0.35]),
+    bead(0.11, S.flowerYellow, [0.95, 1.5, -0.2]),
+    bead(0.09, S.flowerPurple, [-0.2, 1.65, -0.4]),
   ]
 }
 
-/** Three stacked cones: a pine, with snow on the shoulders. */
+/** Four tiers of snow-dusted pine, with a frosted top. */
 function pine(): BufferGeometry[] {
   return [
-    cyl(0.18, 0.24, 0.9, 5, C.bark, { at: [0, 0.45, 0] }),
-    cone(1.1, 1.1, 6, C.pineDark, { at: [0, 1.3, 0] }),
-    cone(0.85, 1.0, 6, C.pine, { at: [0, 2.0, 0] }),
-    cone(0.55, 0.9, 6, C.pineDark, { at: [0, 2.65, 0] }),
-    cone(0.3, 0.4, 6, C.snow, { at: [0, 3.15, 0] }),
+    cyl(0.18, 0.24, 0.9, 5, S.bark, { at: [0, 0.45, 0] }),
+    cone(1.1, 1.1, 6, S.pineDark, { at: [0, 1.3, 0] }),
+    cone(0.95, 0.5, 6, S.snow, { at: [0, 1.6, 0] }),
+    cone(0.85, 1.0, 6, S.pine, { at: [0, 2.0, 0] }),
+    cone(0.7, 0.45, 6, S.snow, { at: [0, 2.3, 0] }),
+    cone(0.55, 0.9, 6, S.pineDark, { at: [0, 2.65, 0] }),
+    cone(0.3, 0.5, 6, S.snow, { at: [0, 3.1, 0] }),
   ]
 }
 
 const OBSTACLES: Record<ObstacleKind, () => BufferGeometry[]> = {
   hedge: () => leafy(2.4),
   hayCart: () => [
-    box(1.9, 0.4, 1.1, C.wood, { at: [0, 0.65, 0] }),
-    ball(0.85, C.straw, { at: [0, 1.15, 0], scale: [1.2, 0.8, 0.9] }),
-    cyl(0.5, 0.5, 0.12, 7, C.woodDark, { at: [-0.7, 0.5, 0.62], rot: [Math.PI / 2, 0, 0] }),
-    cyl(0.5, 0.5, 0.12, 7, C.woodDark, { at: [0.7, 0.5, 0.62], rot: [Math.PI / 2, 0, 0] }),
-    box(1.2, 0.08, 0.1, C.woodDark, { at: [1.5, 0.55, 0] }),
+    box(1.9, 0.4, 1.1, S.wood, { at: [0, 0.65, 0] }),
+    box(1.9, 0.12, 0.08, S.woodDark, { at: [0, 0.9, 0.55] }),
+    ball(0.85, S.straw, { at: [0, 1.15, 0], scale: [1.2, 0.8, 0.9] }),
+    cyl(0.5, 0.5, 0.12, 7, S.woodDark, { at: [-0.7, 0.5, 0.62], rot: [Math.PI / 2, 0, 0] }),
+    cyl(0.5, 0.5, 0.12, 7, S.woodDark, { at: [0.7, 0.5, 0.62], rot: [Math.PI / 2, 0, 0] }),
+    box(1.2, 0.08, 0.1, S.woodDark, { at: [1.5, 0.55, 0] }),
+    ball(0.3, S.linen, { at: [-0.5, 1.05, 0.5], scale: [1, 0.8, 0.8] }),
+    ball(0.28, S.sack, { at: [0.55, 1.1, 0.55], scale: [1, 0.8, 0.8] }),
+    box(0.6, 0.4, 0.4, S.coin, { at: [0.2, 1.35, -0.2], rot: [0, 0.4, 0] }),
+    cyl(0.03, 0.03, 1.3, 4, S.wood, { at: [-1.3, 0.7, -0.7], rot: [0.2, 0, 0.1] }),
+    box(0.4, 0.04, 0.04, S.ironDark, { at: [-1.2, 1.3, -0.8] }),
   ],
   orchardTree: () => [
-    cyl(0.15, 0.22, 1.3, 5, C.bark, { at: [0, 0.65, 0] }),
-    ball(1.05, C.leaf, { at: [0, 1.8, 0], scale: [1, 0.85, 1] }),
-    ball(0.12, C.apple, { at: [0.6, 1.6, 0.5] }),
-    ball(0.12, C.apple, { at: [-0.5, 1.9, 0.6] }),
-    ball(0.12, C.apple, { at: [0.1, 1.5, -0.7] }),
+    cyl(0.15, 0.22, 1.3, 5, S.bark, { at: [0, 0.65, 0] }),
+    cyl(0.07, 0.1, 0.6, 4, S.bark, { at: [0.25, 1.35, 0], rot: [0, 0, -0.6] }),
+    ball(1.05, S.leaf, { at: [0, 1.8, 0], scale: [1, 0.85, 1] }),
+    ball(0.7, S.leafDark, { at: [0.55, 2.05, 0.2] }),
+    ball(0.6, S.leaf, { at: [-0.5, 2.15, -0.1] }),
+    bead(0.14, S.apple, [0.6, 1.6, 0.5]),
+    bead(0.14, S.apple, [-0.5, 1.9, 0.6]),
+    bead(0.14, S.apple, [0.1, 1.5, -0.7]),
+    bead(0.12, S.blossom, [0.3, 2.45, 0.3]),
+    bead(0.12, S.blossom, [-0.35, 2.5, 0.1]),
+    bead(0.12, S.blossom, [0.75, 2.25, -0.2]),
+    bead(0.1, S.apple, [0.45, 0.1, 0.45]),
   ],
   arch: () => [
-    box(0.55, 2.4, 0.7, C.stone, { at: [-0.9, 1.2, 0] }),
-    box(0.55, 1.7, 0.7, C.stoneDark, { at: [0.9, 0.85, 0] }),
-    box(2.3, 0.5, 0.7, C.stone, { at: [-0.1, 2.55, 0], rot: [0, 0, 0.08] }),
-    gem(0.3, C.stoneDark, { at: [1.3, 0.2, 0.5] }),
+    box(0.55, 2.4, 0.7, S.stone, { at: [-0.9, 1.2, 0] }),
+    box(0.55, 1.7, 0.7, S.stoneDark, { at: [0.9, 0.85, 0] }),
+    box(2.3, 0.5, 0.7, S.stone, { at: [-0.1, 2.55, 0], rot: [0, 0, 0.08] }),
+    box(0.4, 0.35, 0.75, S.stoneDark, { at: [-0.1, 2.9, 0] }),
+    gem(0.3, S.stoneDark, { at: [1.3, 0.2, 0.5] }),
+    ball(0.28, S.moss, { at: [-0.9, 0.5, 0.35], scale: [1, 1.4, 0.6] }),
+    ball(0.22, S.leaf, { at: [-0.85, 1.4, 0.38], scale: [1, 1.4, 0.6] }),
+    ball(0.2, S.moss, { at: [0.9, 1.5, 0.38], scale: [1, 1.2, 0.6] }),
+    cyl(0.015, 0.015, 0.5, 3, S.ironDark, { at: [0.3, 2.2, 0.3] }),
+    bead(0.14, S.lanternGlow, [0.3, 1.9, 0.3]),
   ],
   gravestone: () => [
-    box(0.7, 1.0, 0.25, C.stone, { at: [0, 0.5, 0] }),
-    ball(0.38, C.stone, { at: [0, 1.0, 0], scale: [1, 0.8, 0.45] }),
-    box(0.3, 0.06, 0.06, C.stoneDark, { at: [0, 0.85, 0.14] }),
-    ball(0.25, C.moss, { at: [0.3, 0.1, 0.2], scale: [1, 0.5, 1] }),
+    box(0.7, 1.0, 0.25, S.stone, { at: [0, 0.5, 0] }),
+    ball(0.38, S.stone, { at: [0, 1.0, 0], scale: [1, 0.8, 0.45] }),
+    box(0.3, 0.06, 0.06, S.stoneDark, { at: [0, 0.85, 0.14] }),
+    box(0.06, 0.28, 0.06, S.stoneDark, { at: [0, 0.8, 0.14] }),
+    ball(0.25, S.moss, { at: [0.3, 0.1, 0.2], scale: [1, 0.5, 1] }),
+    bead(0.09, S.flowerWhite, [-0.3, 0.12, 0.3]),
+    bead(0.09, S.flowerPurple, [-0.4, 0.1, 0.18]),
+    box(0.4, 0.12, 0.4, S.stoneDark, { at: [0, 0.06, 0.05] }),
   ],
   willow: () => [
-    cyl(0.2, 0.3, 1.8, 5, C.bark, { at: [0, 0.9, 0] }),
-    cone(1.5, 2.4, 7, C.willow, { at: [0, 1.5, 0], rot: [Math.PI, 0, 0] }),
-    ball(0.8, C.willow, { at: [0, 2.4, 0], scale: [1.1, 0.7, 1.1] }),
+    cyl(0.2, 0.3, 1.8, 5, S.bark, { at: [0, 0.9, 0] }),
+    cone(1.5, 2.4, 7, S.willow, { at: [0, 1.5, 0], rot: [Math.PI, 0, 0] }),
+    ball(0.8, S.willow, { at: [0, 2.4, 0], scale: [1.1, 0.7, 1.1] }),
+    ...[0, 1, 2, 3, 4, 5].map((i) =>
+      cone(0.07, 1.4, 4, S.leafDark, { at: [Math.cos((i / 6) * Math.PI * 2) * 1.15, 0.95, Math.sin((i / 6) * Math.PI * 2) * 1.15], rot: [Math.PI, 0, 0] }),
+    ),
+    cone(0.18, 0.5, 4, S.bark, { at: [0.35, 0.1, 0.1], rot: [0, 0, -1.2] }),
   ],
   pine,
   iceShard: () => [
-    cone(0.6, 2.6, 5, C.ice, { at: [0, 1.3, 0], rot: [0.1, 0, 0.1] }),
-    cone(0.45, 1.8, 5, C.iceDeep, { at: [0.7, 0.9, 0.2], rot: [0, 0, -0.35] }),
-    cone(0.4, 1.4, 5, C.ice, { at: [-0.6, 0.7, -0.2], rot: [0, 0, 0.4] }),
+    cone(0.6, 2.6, 5, S.ice, { at: [0, 1.3, 0], rot: [0.1, 0, 0.1] }),
+    cone(0.45, 1.8, 5, S.iceDeep, { at: [0.7, 0.9, 0.2], rot: [0, 0, -0.35] }),
+    cone(0.4, 1.4, 5, S.ice, { at: [-0.6, 0.7, -0.2], rot: [0, 0, 0.4] }),
+    cone(0.22, 0.9, 5, S.frost, { at: [0.3, 0.45, 0.7], rot: [0.5, 0, 0.1] }),
+    cone(0.2, 0.7, 5, S.iceDeep, { at: [-0.4, 0.35, 0.6], rot: [0.5, 0, -0.2] }),
+    cone(0.16, 0.5, 5, S.frost, { at: [0.9, 0.25, -0.5], rot: [-0.4, 0, -0.3] }),
+    ball(0.5, S.snow, { at: [0, 0.1, 0], scale: [1.6, 0.4, 1.4] }),
   ],
-  palisade: () =>
-    [-0.9, -0.3, 0.3, 0.9].flatMap((x, i) => [
-      cyl(0.2, 0.22, 1.6 + (i % 2) * 0.4, 5, C.wood, { at: [x, 0.8 + (i % 2) * 0.2, 0] }),
-      cone(0.22, 0.45, 5, C.woodDark, { at: [x, 1.8 + (i % 2) * 0.4, 0] }),
+  palisade: () => [
+    ...[-0.9, -0.3, 0.3, 0.9].flatMap((x, i) => [
+      cyl(0.2, 0.22, 1.6 + (i % 2) * 0.4, 5, S.wood, { at: [x, 0.8 + (i % 2) * 0.2, 0] }),
+      cone(0.22, 0.45, 5, S.woodDark, { at: [x, 1.8 + (i % 2) * 0.4, 0] }),
     ]),
+    box(2.2, 0.08, 0.1, S.leather, { at: [0, 0.7, 0.2] }),
+    box(2.2, 0.08, 0.1, S.leather, { at: [0, 1.3, -0.2] }),
+    cyl(0.03, 0.03, 0.9, 4, S.woodDark, { at: [1.15, 2.2, 0] }),
+    box(0.45, 0.3, 0.03, S.banner, { at: [1.4, 2.5, 0] }),
+    bead(0.14, S.bone, [-0.9, 2.5, 0.2]),
+  ],
   rubble: () => [
-    gem(0.7, C.stoneDark, { at: [0, 0.5, 0] }),
-    gem(0.5, C.stone, { at: [0.8, 0.35, 0.3] }),
-    gem(0.45, C.ash, { at: [-0.7, 0.3, -0.3] }),
-    box(0.9, 0.4, 0.5, C.stone, { at: [0.1, 0.2, -0.8], rot: [0, 0.6, 0] }),
+    gem(0.7, S.stoneDark, { at: [0, 0.5, 0] }),
+    gem(0.5, S.stone, { at: [0.8, 0.35, 0.3] }),
+    gem(0.45, S.ash, { at: [-0.7, 0.3, -0.3] }),
+    box(0.9, 0.4, 0.5, S.stone, { at: [0.1, 0.2, -0.8], rot: [0, 0.6, 0] }),
+    cyl(0.32, 0.32, 0.45, 6, S.stone, { at: [-0.5, 0.25, 0.7], rot: [0, 0, 1.4] }),
+    cyl(0.3, 0.3, 0.4, 6, S.stoneDark, { at: [0.9, 0.25, -0.5], rot: [0.2, 0, 0.1] }),
+    ball(0.25, S.char, { at: [0.2, 0.1, 0.9], scale: [1, 0.5, 1] }),
   ],
   beam: () => [
-    box(0.35, 0.35, 3.0, C.char, { at: [0, 0.6, 0], rot: [0.25, 0, 0] }),
-    box(0.3, 0.3, 2.2, C.bark, { at: [0.6, 0.3, 0.3], rot: [0, 0.5, 0] }),
-    gem(0.18, C.ember, { at: [0, 0.95, 0.5] }),
+    box(0.35, 0.35, 3.0, S.char, { at: [0, 0.6, 0], rot: [0.25, 0, 0] }),
+    box(0.3, 0.3, 2.2, S.bark, { at: [0.6, 0.3, 0.3], rot: [0, 0.5, 0] }),
+    gem(0.18, S.ember, { at: [0, 0.95, 0.5] }),
+    gem(0.12, S.crack, { at: [0.1, 0.85, -0.6] }),
+    gem(0.1, S.glow, { at: [0.7, 0.5, 0.9] }),
+    box(0.5, 0.06, 0.08, S.crack, { at: [0, 0.8, 0.1], rot: [0.25, 0.3, 0] }),
   ],
   ridge: () => [
-    gem(1.05, C.stoneDark, { at: [0, 0.8, 0], scale: [1.15, 1.1, 1] }),
-    gem(0.75, C.stone, { at: [0.75, 0.5, 0.35] }),
-    gem(0.6, C.stoneDark, { at: [-0.7, 0.4, -0.3] }),
-    cone(0.7, 0.6, 5, C.snow, { at: [0, 1.75, 0] }),
+    gem(1.05, S.stoneDark, { at: [0, 0.8, 0], scale: [1.15, 1.1, 1] }),
+    gem(0.75, S.stone, { at: [0.75, 0.5, 0.35] }),
+    gem(0.6, S.stoneDark, { at: [-0.7, 0.4, -0.3] }),
+    cone(0.7, 0.6, 5, S.snow, { at: [0, 1.75, 0] }),
+    cone(0.45, 0.4, 5, S.snow, { at: [0.75, 1.05, 0.35] }),
+    cone(0.12, 0.7, 4, S.frost, { at: [-0.3, 1.3, 0.85], rot: [Math.PI, 0, 0] }),
+    cone(0.1, 0.5, 4, S.frost, { at: [0.4, 1.0, 0.95], rot: [Math.PI, 0, 0] }),
   ],
   ruinWall: () => [
-    box(2.3, 1.7, 1.1, C.char, { at: [0, 0.85, 0] }),
-    box(1.2, 0.9, 1.15, C.ash, { at: [0.6, 2.0, 0], rot: [0, 0, 0.1] }),
-    gem(0.4, C.stoneDark, { at: [-0.9, 0.3, 0.7] }),
-    gem(0.18, C.ember, { at: [0.2, 0.5, 0.6] }),
+    box(2.3, 1.7, 1.1, S.char, { at: [0, 0.85, 0] }),
+    box(1.2, 0.9, 1.15, S.ash, { at: [0.6, 2.0, 0], rot: [0, 0, 0.1] }),
+    box(0.5, 0.7, 1.2, S.ironDark, { at: [-0.6, 1.0, 0] }),
+    gem(0.4, S.stoneDark, { at: [-0.9, 0.3, 0.7] }),
+    gem(0.18, S.ember, { at: [0.2, 0.5, 0.6] }),
+    box(0.5, 0.9, 0.04, S.banner, { at: [0.5, 1.5, 0.6], rot: [0, 0, 0.08] }),
+    box(2.4, 0.15, 1.2, S.stoneDark, { at: [0, 1.75, 0] }),
   ],
   brazier: () => [
-    cyl(0.5, 0.3, 0.4, 6, C.ironDark, { at: [0, 1.05, 0] }),
-    cyl(0.06, 0.06, 0.9, 4, C.ironDark, { at: [-0.25, 0.45, 0], rot: [0, 0, 0.3] }),
-    cyl(0.06, 0.06, 0.9, 4, C.ironDark, { at: [0.25, 0.45, 0], rot: [0, 0, -0.3] }),
-    cone(0.35, 0.8, 5, C.ember, { at: [0, 1.6, 0] }),
-    cone(0.2, 0.5, 4, C.glow, { at: [0, 1.65, 0] }),
+    cyl(0.5, 0.3, 0.4, 6, S.ironDark, { at: [0, 1.05, 0] }),
+    cyl(0.06, 0.06, 0.9, 4, S.ironDark, { at: [-0.25, 0.45, 0], rot: [0, 0, 0.3] }),
+    cyl(0.06, 0.06, 0.9, 4, S.ironDark, { at: [0.25, 0.45, 0], rot: [0, 0, -0.3] }),
+    cyl(0.06, 0.06, 0.9, 4, S.ironDark, { at: [0, 0.45, 0.25], rot: [0.3, 0, 0] }),
+    cone(0.4, 0.9, 5, S.ember, { at: [0, 1.7, 0] }),
+    cone(0.22, 0.6, 4, S.glow, { at: [0, 1.75, 0] }),
+    gem(0.14, S.crack, { at: [-0.25, 1.28, 0.1] }),
+    gem(0.12, S.crack, { at: [0.2, 1.3, -0.15] }),
   ],
 }
 
@@ -173,17 +240,103 @@ export function buildPath(): BufferGeometry {
   return merge([box(1, 0.04, 1, '#ffffff', { at: [0, 0.02, 0] })])
 }
 
-/** Small scenery with no effect on play: tufts, stones, snow drifts or cinders. */
-export function buildDecoration(biome: BiomeId): BufferGeometry {
+/**
+ * The ground cover of a biome: a clump of small things that grows in drifts across the open ground,
+ * so the field reads as grown over instead of bare.
+ * @param biome - Biome whose cover to build.
+ */
+export function buildCover(biome: BiomeId): BufferGeometry {
   switch (biome) {
     case 'kingsmead':
-      return merge([cone(0.1, 0.5, 4, C.leafDark, { at: [0, 0.25, 0] }), cone(0.08, 0.4, 4, C.leaf, { at: [0.15, 0.2, 0.05] }), ball(0.07, C.wax, { at: [-0.12, 0.12, 0.1] })])
+      return merge([
+        cone(0.1, 0.55, 4, S.leaf, { at: [0, 0.27, 0] }),
+        cone(0.08, 0.42, 4, S.leafDark, { at: [0.16, 0.21, 0.06], rot: [0, 0, -0.2] }),
+        cone(0.08, 0.5, 4, S.clover, { at: [-0.14, 0.25, 0.1], rot: [0, 0, 0.25] }),
+        cone(0.07, 0.36, 4, S.fern, { at: [0.05, 0.18, -0.16], rot: [0.2, 0, 0] }),
+        cone(0.07, 0.4, 4, S.leaf, { at: [-0.1, 0.2, -0.12], rot: [-0.2, 0, 0.1] }),
+        bead(0.09, S.clover, [0.22, 0.05, -0.1]),
+        bead(0.07, S.flowerWhite, [-0.2, 0.08, 0.18]),
+      ])
     case 'drownedAbbey':
-      return merge([gem(0.16, C.stoneDark, { at: [0, 0.1, 0] }), cone(0.05, 0.7, 4, C.reed, { at: [0.3, 0.35, 0] }), cone(0.05, 0.55, 4, C.reed, { at: [0.36, 0.28, 0.1] })])
+      return merge([
+        cone(0.05, 0.9, 4, S.reed, { at: [0, 0.45, 0] }),
+        cone(0.05, 0.7, 4, S.leafDark, { at: [0.14, 0.35, 0.06], rot: [0, 0, -0.12] }),
+        cone(0.05, 0.8, 4, S.reed, { at: [-0.12, 0.4, 0.1], rot: [0, 0, 0.15] }),
+        cone(0.06, 0.45, 4, S.fern, { at: [0.2, 0.22, -0.14], rot: [0.3, 0, 0.3] }),
+        gem(0.13, S.stoneDark, { at: [-0.25, 0.09, -0.12] }),
+        ball(0.14, S.moss, { at: [-0.25, 0.16, -0.12], scale: [1.2, 0.5, 1] }),
+      ])
     case 'wyrmpass':
-      return merge([ball(0.35, C.snow, { at: [0, 0.1, 0], scale: [1.4, 0.4, 1] }), gem(0.12, C.stoneDark, { at: [0.3, 0.1, 0.1] })])
+      return merge([
+        ball(0.36, S.snow, { at: [0, 0.1, 0], scale: [1.5, 0.45, 1.1] }),
+        ball(0.22, S.frost, { at: [0.35, 0.07, 0.2], scale: [1.3, 0.4, 1] }),
+        gem(0.12, S.stoneDark, { at: [-0.3, 0.1, 0.12] }),
+        cone(0.05, 0.4, 4, S.frost, { at: [0.1, 0.25, -0.2] }),
+        cone(0.04, 0.3, 4, S.iceDeep, { at: [0.18, 0.2, -0.16], rot: [0, 0, -0.2] }),
+      ])
     case 'ashenKeep':
-      return merge([gem(0.14, C.char, { at: [0, 0.08, 0] }), gem(0.08, C.ember, { at: [0.2, 0.06, 0.1] }), gem(0.1, C.ash, { at: [-0.2, 0.07, -0.1] })])
+      return merge([
+        gem(0.14, S.char, { at: [0, 0.08, 0] }),
+        gem(0.09, S.ember, { at: [0.2, 0.06, 0.1] }),
+        gem(0.11, S.ash, { at: [-0.2, 0.07, -0.1] }),
+        gem(0.08, S.stoneDark, { at: [0.05, 0.05, 0.22] }),
+        ball(0.22, S.ash, { at: [-0.25, 0.05, 0.2], scale: [1.4, 0.3, 1] }),
+      ])
+  }
+}
+
+/**
+ * A rarer, more eye-catching clump per biome: flowers, mushrooms, ice crystals or a crack of fire.
+ * @param biome - Biome whose feature to build.
+ */
+export function buildFeature(biome: BiomeId): BufferGeometry {
+  switch (biome) {
+    case 'kingsmead':
+      return merge([
+        cyl(0.02, 0.02, 0.4, 3, S.leafDark, { at: [0, 0.2, 0] }),
+        bead(0.12, S.flowerRed, [0, 0.45, 0]),
+        cyl(0.02, 0.02, 0.32, 3, S.leafDark, { at: [0.2, 0.16, 0.08] }),
+        bead(0.11, S.flowerYellow, [0.2, 0.37, 0.08]),
+        cyl(0.02, 0.02, 0.36, 3, S.leafDark, { at: [-0.18, 0.18, 0.1] }),
+        bead(0.11, S.flowerPurple, [-0.18, 0.41, 0.1]),
+        cyl(0.02, 0.02, 0.3, 3, S.leafDark, { at: [0.05, 0.15, -0.2] }),
+        bead(0.1, S.flowerWhite, [0.05, 0.34, -0.2]),
+        cyl(0.03, 0.04, 0.12, 4, S.mushroomStem, { at: [-0.3, 0.06, -0.15] }),
+        ball(0.09, S.mushroomCap, { at: [-0.3, 0.14, -0.15], scale: [1, 0.6, 1] }),
+      ])
+    case 'drownedAbbey':
+      return merge([
+        cyl(0.05, 0.06, 0.22, 4, S.mushroomStem, { at: [0, 0.11, 0] }),
+        ball(0.17, S.mushroomCap, { at: [0, 0.26, 0], scale: [1, 0.6, 1] }),
+        cyl(0.04, 0.05, 0.16, 4, S.mushroomStem, { at: [0.25, 0.08, 0.1] }),
+        ball(0.12, S.mushroomCapBrown, { at: [0.25, 0.18, 0.1], scale: [1, 0.6, 1] }),
+        cyl(0.03, 0.04, 0.12, 4, S.mushroomStem, { at: [-0.2, 0.06, 0.16] }),
+        ball(0.1, S.mushroomCap, { at: [-0.2, 0.14, 0.16], scale: [1, 0.6, 1] }),
+        bead(0.05, S.spore, [0.1, 0.5, 0.05]),
+        bead(0.04, S.spore, [-0.1, 0.62, -0.05]),
+        cone(0.08, 0.5, 4, S.fern, { at: [0.05, 0.25, -0.25], rot: [0.3, 0, 0.2] }),
+      ])
+    case 'wyrmpass':
+      return merge([
+        cone(0.14, 0.8, 5, S.ice, { at: [0, 0.4, 0], rot: [0.1, 0, 0.1] }),
+        cone(0.1, 0.55, 5, S.iceDeep, { at: [0.2, 0.27, 0.1], rot: [0, 0, -0.3] }),
+        cone(0.09, 0.45, 5, S.frost, { at: [-0.18, 0.22, 0.05], rot: [0, 0, 0.35] }),
+        cyl(0.03, 0.04, 0.25, 4, S.bark, { at: [-0.4, 0.12, -0.3] }),
+        cone(0.18, 0.4, 5, S.pineDark, { at: [-0.4, 0.4, -0.3] }),
+        cone(0.12, 0.3, 5, S.pine, { at: [-0.4, 0.6, -0.3] }),
+        cone(0.1, 0.2, 5, S.snow, { at: [-0.4, 0.75, -0.3] }),
+      ])
+    case 'ashenKeep':
+      return merge([
+        box(0.5, 0.03, 0.07, S.crack, { at: [0, 0.03, 0], rot: [0, 0.3, 0] }),
+        box(0.35, 0.03, 0.06, S.ember, { at: [0.15, 0.03, 0.15], rot: [0, -0.5, 0] }),
+        box(0.3, 0.03, 0.06, S.crack, { at: [-0.12, 0.03, 0.12], rot: [0, 1.1, 0] }),
+        cyl(0.1, 0.13, 0.3, 5, S.char, { at: [-0.35, 0.15, -0.25] }),
+        cone(0.1, 0.18, 5, S.ash, { at: [-0.35, 0.36, -0.25] }),
+        box(0.3, 0.05, 0.05, S.bone, { at: [0.3, 0.06, -0.2], rot: [0, 0.4, 0.2] }),
+        ball(0.09, S.bone, { at: [0.45, 0.08, -0.28] }),
+        box(0.22, 0.04, 0.04, S.bone, { at: [0.28, 0.05, -0.35], rot: [0, -0.3, -0.2] }),
+      ])
   }
 }
 

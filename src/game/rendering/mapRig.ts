@@ -6,16 +6,17 @@ import { sampleWater } from '../mapgen/blockers'
 import {
   BRIDGE_MODEL_LENGTH,
   buildBridge,
-  buildDecoration,
+  buildCover,
+  buildFeature,
   buildLandmark,
   buildObstacle,
-  buildPatch,
-  buildPath,
   buildShoreProp,
   buildWaterRibbon,
   buildWheat,
 } from './models/world'
-import { BIOME_LOOK, WATER_LOOK } from '@/styles/tokens'
+import { WATER_LOOK } from '@/styles/tokens'
+import { hash } from './noise'
+import { planScenery, type SceneryItem } from './sceneryPlan'
 
 /** Wheat clumps drawn per square unit of a wheat patch. */
 const WHEAT_DENSITY = 0.35
@@ -28,8 +29,8 @@ const matrix = new Matrix4()
 const position = new Vector3()
 const scale = new Vector3()
 const turn = new Quaternion()
-const tint = new Color()
 const UP = new Vector3(0, 1, 0)
+const tint = new Color()
 
 /** A small stable size variation from an obstacle's own rotation, so repeats do not look stamped. */
 function sizeVariation(obstacle: MapObstacle): number {
@@ -37,7 +38,8 @@ function sizeVariation(obstacle: MapObstacle): number {
 }
 
 /**
- * Draws a generated map: the landmark, obstacles, special ground, trodden paths and scenery.
+ * Draws what stands on a generated map: the landmark, obstacles, wheat, water, bridges and scenery.
+ * The ground itself, with its paths and special ground, is painted by `GroundRig`.
  * Everything is static, so it is written once and costs one draw call per kind. It owns its
  * geometry and must be disposed.
  */
@@ -49,17 +51,16 @@ export class MapRig {
 
   /**
    * @param map - The map to draw.
+   * @param density - 1 for all the scenery; less (for low graphics) draws only that share of it.
    */
-  constructor(map: GameMap) {
-    const look = BIOME_LOOK[map.biome]
+  constructor(map: GameMap, density: number = 1) {
     this.addLandmark(map)
     this.addObstacles(map)
-    this.addStrips(map, look.path)
-    this.addPatches(map, look.patch)
+    this.addWheat(map)
     this.addWater(map)
     this.addBridges(map)
     this.addShore(map)
-    this.addDecorations(map)
+    this.addScenery(map, density)
   }
 
   /** Registers a geometry for disposal and returns an instanced mesh for it. */
@@ -89,36 +90,14 @@ export class MapRig {
         const size = sizeVariation(o)
         matrix.compose(position.set(o.pos.x, 0, o.pos.z), turn.setFromAxisAngle(UP, o.rotation), scale.set(size, size, size))
         mesh.setMatrixAt(i, matrix)
+        // A slight brightness change per piece, so a row of hedges is not a row of copies.
+        mesh.setColorAt(i, tint.setScalar(0.9 + hash(Math.round(o.pos.x * 10), Math.round(o.pos.z * 10), 5) * 0.22))
       })
     }
   }
 
-  /** Trodden corridors from every spawn toward the middle, so the way in is easy to read. */
-  private addStrips(map: GameMap, color: string): void {
-    const mesh = this.instanced(buildPath(), map.paths.length)
-    map.paths.forEach((path, i) => {
-      const dx = path.to.x - path.from.x
-      const dz = path.to.z - path.from.z
-      matrix.compose(
-        position.set((path.from.x + path.to.x) / 2, 0, (path.from.z + path.to.z) / 2),
-        turn.setFromAxisAngle(UP, Math.atan2(dx, dz)),
-        scale.set(MAP.pathHalfWidth, 1, Math.hypot(dx, dz)),
-      )
-      mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, tint.set(color))
-    })
-  }
-
-  /** Special ground as colored discs, with tall wheat standing on wheat patches. */
-  private addPatches(map: GameMap, colors: Record<string, string>): void {
-    const discs = this.instanced(buildPatch(), map.patches.length)
-    map.patches.forEach((patch, i) => {
-      // Lift each disc a hair so overlapping patches never flicker against each other.
-      matrix.compose(position.set(patch.pos.x, i * 0.004, patch.pos.z), turn.identity(), scale.set(patch.radius, 1, patch.radius))
-      discs.setMatrixAt(i, matrix)
-      discs.setColorAt(i, tint.set(colors[patch.kind] ?? '#ffffff'))
-    })
-
+  /** Tall wheat standing on the wheat patches; the colored earth under it is painted into the ground. */
+  private addWheat(map: GameMap): void {
     const wheat = map.patches.filter((p) => p.kind === 'wheat')
     const clumps = wheat.map((p) => Math.round(Math.PI * p.radius * p.radius * WHEAT_DENSITY))
     const stalks = this.instanced(buildWheat(), clumps.reduce((sum, n) => sum + n, 0))
@@ -181,11 +160,20 @@ export class MapRig {
     })
   }
 
-  private addDecorations(map: GameMap): void {
-    const mesh = this.instanced(buildDecoration(map.biome), map.decorations.length)
-    map.decorations.forEach((d, i) => {
-      matrix.compose(position.set(d.pos.x, 0, d.pos.z), turn.setFromAxisAngle(UP, d.rotation), scale.set(d.scale, d.scale, d.scale))
+  /** Ground cover and rarer feature clumps, planned from the map's decoration spots. */
+  private addScenery(map: GameMap, density: number): void {
+    const plan = planScenery(map, density)
+    this.drawScenery(buildCover(map.biome), plan.cover)
+    this.drawScenery(buildFeature(map.biome), plan.feature)
+  }
+
+  /** Draws one model at every item, each a little different in turn, size and brightness. */
+  private drawScenery(geometry: BufferGeometry, items: SceneryItem[]): void {
+    const mesh = this.instanced(geometry, items.length)
+    items.forEach((item, i) => {
+      matrix.compose(position.set(item.x, 0, item.z), turn.setFromAxisAngle(UP, item.rotation), scale.set(item.scale, item.scale, item.scale))
       mesh.setMatrixAt(i, matrix)
+      mesh.setColorAt(i, tint.setScalar(item.tint))
     })
   }
 

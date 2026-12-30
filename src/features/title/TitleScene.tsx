@@ -2,6 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import type { BiomeId } from '@/game/config/biomes'
 import { generateMap, pickBiome } from '@/game/mapgen'
+import { GroundRig } from '@/game/rendering/groundRig'
 import { MapRig } from '@/game/rendering/mapRig'
 import { BIOME_LOOK } from '@/styles/tokens'
 
@@ -17,9 +18,17 @@ interface SceneProps {
 
 /** The battlefield and the camera that drifts around its landmark. */
 function Battlefield({ biome, seed }: SceneProps) {
-  const rig = useMemo(() => new MapRig(generateMap(seed, biome)), [seed, biome])
+  const map = useMemo(() => generateMap(seed, biome), [seed, biome])
+  const rig = useMemo(() => new MapRig(map), [map])
+  const ground = useMemo(() => new GroundRig(map, 0.7), [map])
   const look = BIOME_LOOK[biome]
-  useEffect(() => () => rig.dispose(), [rig])
+  useEffect(
+    () => () => {
+      rig.dispose()
+      ground.dispose()
+    },
+    [rig, ground],
+  )
 
   useFrame(({ camera, clock }) => {
     const angle = (clock.elapsedTime / LAP_SECONDS) * Math.PI * 2
@@ -33,10 +42,7 @@ function Battlefield({ biome, seed }: SceneProps) {
       <fog attach="fog" args={[look.fog, 35, 85]} />
       <ambientLight intensity={0.9} />
       <directionalLight position={[20, 40, 10]} intensity={1.6} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[42, 48]} />
-        <meshStandardMaterial color={look.ground} flatShading />
-      </mesh>
+      <primitive object={ground.group} />
       <primitive object={rig.group} />
     </>
   )

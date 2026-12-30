@@ -9,10 +9,10 @@ import { useReducedMotion, useSettingsStore } from '@/features/settings/settings
 import { HealthBars } from '@/game/rendering/healthBars'
 import { groundPoint } from '@/game/rendering/groundPick'
 import { moodFor, tideProgress } from '@/game/rendering/lighting'
+import { GroundRig } from '@/game/rendering/groundRig'
 import { MapRig } from '@/game/rendering/mapRig'
 import { ShadowRig } from '@/game/rendering/shadowRig'
 import { SkyRig } from '@/game/rendering/skyRig'
-import { BIOME_LOOK } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
 import { TideRig } from '@/game/rendering/tideRig'
 import { WarbandRings } from '@/game/rendering/warbandRing'
@@ -49,7 +49,9 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const effects = useMemo(() => new EffectsRig({ lowGraphics, reducedMotion: motionReduced }), [lowGraphics, motionReduced])
   const dust = useMemo(() => new DustRig(controller.state.map, { lowGraphics, reducedMotion: motionReduced }), [controller, lowGraphics, motionReduced])
   const units = useMemo(() => new UnitRig(), [])
-  const world = useMemo(() => new MapRig(controller.state.map), [controller])
+  // Low graphics keeps a share of the scenery and uses coarser ground facets.
+  const world = useMemo(() => new MapRig(controller.state.map, lowGraphics ? 0.4 : 1), [controller, lowGraphics])
+  const ground = useMemo(() => new GroundRig(controller.state.map, lowGraphics ? 0.6 : 1), [controller, lowGraphics])
   const props = useMemo(() => new PropRig(controller.state.map.biome), [controller])
   const rings = useMemo(() => new WarbandRings(), [])
   const tide = useMemo(() => new TideRig(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1), [])
@@ -62,6 +64,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const moodProgress = useRef(-1)
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
   const sceneCamera = useThree((s) => s.camera)
+
 
   // Let a tap on the screen find the ground under it, so the player can pick an enemy warband.
   useEffect(() => {
@@ -91,13 +94,14 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       effects.dispose()
       dust.dispose()
       world.dispose()
+      ground.dispose()
       rings.dispose()
       tide.dispose()
       bars.dispose()
       sky.dispose()
       shadows.dispose()
     },
-    [units, props, effects, dust, world, rings, tide, bars, sky, shadows],
+    [units, props, effects, dust, world, ground, rings, tide, bars, sky, shadows],
   )
 
   useFrame(({ camera: view, scene }, delta) => {
@@ -169,8 +173,6 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     }
   })
 
-  const arenaRadius = controller.state.arenaRadius
-  const look = BIOME_LOOK[controller.state.map.biome]
   const mood = moodFor(controller.state.map.biome, 0)
 
   return (
@@ -182,11 +184,8 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       <directionalLight ref={keyRef} color={mood.key} position={[...mood.keyPosition]} intensity={mood.keyIntensity} />
       <primitive object={sky.group} />
 
-      {/* Ground */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[arenaRadius + 2, 64]} />
-        <meshStandardMaterial color={look.ground} flatShading />
-      </mesh>
+      {/* Ground: a faceted, painted diorama standing on a war table. */}
+      <primitive object={ground.group} />
 
       {/* The Cinder Tide: a wall of flames on the edge of the safe circle, with scorched ground. */}
       <primitive object={tide.group} />

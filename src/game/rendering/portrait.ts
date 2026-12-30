@@ -1,9 +1,10 @@
-import { AmbientLight, CircleGeometry, Color, DirectionalLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
+import { AmbientLight, Color, DirectionalLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { BIOME_IDS, type BiomeId } from '../config/biomes'
 import { CLASS_IDS, type ClassId } from '../config/classes'
 import { createMatch } from '../engine/create'
 import { generateMap } from '../mapgen'
 import { BIOME_LOOK } from '@/styles/tokens'
+import { GroundRig } from './groundRig'
 import { MapRig } from './mapRig'
 import { UnitRig } from './unitRig'
 
@@ -108,16 +109,12 @@ export function renderBiomePreviews(): Record<BiomeId, string> {
     const scene = new Scene()
     scene.background = new Color(look.fog)
     addLights(scene)
-    const groundGeometry = new CircleGeometry(map.arenaRadius + 2, 48)
-    const groundMaterial = new MeshStandardMaterial({ color: look.ground, flatShading: true })
-    const ground = new Mesh(groundGeometry, groundMaterial)
-    ground.rotation.x = -Math.PI / 2
-    scene.add(ground, rig.group)
+    const ground = new GroundRig(map, 0.7)
+    scene.add(ground.group, rig.group)
     renderer.render(scene, camera)
     result[biome] = renderer.domElement.toDataURL('image/png')
     rig.dispose()
-    groundGeometry.dispose()
-    groundMaterial.dispose()
+    ground.dispose()
   }
 
   release(renderer)
