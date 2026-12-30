@@ -1,14 +1,60 @@
+import { Canvas } from '@react-three/fiber'
+import { useEffect, useRef, useState } from 'react'
 import { useScreenStore } from '@/app/screenStore'
-import { Button } from '@/components/ui/Button'
-import { ScreenFrame } from '@/components/ScreenFrame'
-import { t } from '@/i18n'
+import { useSessionStore } from '@/app/sessionStore'
+import type { HudSnapshot } from '@/game/engine/snapshot'
+import { Arena } from './Arena'
+import { Hud } from './Hud'
+import { MatchController } from './matchController'
+import { SteeringPad } from './SteeringPad'
 
-/** Match screen: arena and HUD (empty in milestone 1). */
+/** How often the HUD refreshes, in milliseconds. */
+const HUD_INTERVAL = 250
+/** Pause on the final frame before the result screen appears. */
+const RESULT_DELAY = 1200
+
+/** A fresh seed for a new match. Time is fine here: seeds are chosen by the UI, not by game rules. */
+function newSeed(): number {
+  return Date.now() % 1_000_000
+}
+
+/** Match screen: the 3D arena, the steering pad and the HUD. */
 export function MatchScreen() {
   const go = useScreenStore((s) => s.go)
+  const { playerClass, seed, setSeed, setResult } = useSessionStore.getState()
+  const [controller] = useState(() => new MatchController(seed ?? newSeed(), playerClass))
+  const [snapshot, setSnapshot] = useState<HudSnapshot | null>(null)
+  const finishing = useRef(false)
+
+  useEffect(() => {
+    setSeed(null)
+    let timer: number | undefined
+    const interval = window.setInterval(() => {
+      setSnapshot(controller.snapshot())
+      if (controller.isOver && !finishing.current) {
+        finishing.current = true
+        setResult(controller.result())
+        timer = window.setTimeout(() => go('result'), RESULT_DELAY)
+      }
+    }, HUD_INTERVAL)
+    return () => {
+      window.clearInterval(interval)
+      window.clearTimeout(timer)
+    }
+  }, [controller, go, setResult, setSeed])
+
+  const leave = (): void => {
+    setResult(controller.result())
+    go('result')
+  }
+
   return (
-    <ScreenFrame title={t('match.heading')}>
-      <Button onClick={() => go('result')}>{t('match.leave')}</Button>
-    </ScreenFrame>
+    <main className="relative h-full w-full overflow-hidden">
+      <Canvas dpr={[1, 2]} camera={{ fov: 45, near: 0.5, far: 200 }}>
+        <Arena controller={controller} />
+      </Canvas>
+      <SteeringPad controller={controller} />
+      <Hud snapshot={snapshot} controller={controller} onLeave={leave} />
+    </main>
   )
 }
