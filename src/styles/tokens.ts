@@ -124,6 +124,15 @@ export const BIOME_LOOK = {
 } as const
 
 
+/** Water and shore colors of each biome: a bright river, a murky canal, frozen ice and a moat of fire. */
+export const WATER_LOOK = {
+  kingsmead: { surface: '#4f9fcf', shore: '#8d7b52' },
+  drownedAbbey: { surface: '#3f6f68', shore: '#4d5646' },
+  wyrmpass: { surface: '#bfe9f5', shore: '#8c8f8c' },
+  ashenKeep: { surface: '#ffb12e', shore: '#2c2522' },
+} as const
+
+
 /** Turns a camelCase token name into a CSS variable name. */
 function cssName(name: string): string {
   return name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)

@@ -31,12 +31,20 @@ describe.each(BIOME_IDS)('MapRig in %s', (biome) => {
     const meshes = rig.group.children.filter((c): c is InstancedMesh => c instanceof InstancedMesh)
     const kinds = new Set(map.obstacles.map((o) => o.kind))
     const total = meshes.reduce((sum, m) => sum + m.count, 0)
-    expect(total).toBeGreaterThanOrEqual(map.obstacles.length + map.paths.length + map.patches.length + map.decorations.length)
-    expect(rig.group.children.length).toBeLessThan(kinds.size + 8)
+    expect(total).toBeGreaterThanOrEqual(map.obstacles.length + map.paths.length + map.patches.length + map.bridges.length + map.decorations.length)
+    // One call per obstacle kind, plus the landmark, paths, patches, wheat, water, bridges, shore and scenery.
+    expect(rig.group.children.length).toBeLessThanOrEqual(kinds.size + 12)
+  })
+
+  it('draws the water as one mesh per river and a deck for every bridge', () => {
+    const water = rig.group.children.filter((c) => c instanceof Mesh && !(c instanceof InstancedMesh) && c.position.x === 0 && c.position.z === 0)
+    expect(water).toHaveLength(map.water.length)
+    const decks = (rig.group.children.filter((c) => c instanceof InstancedMesh) as InstancedMesh[]).filter((m) => m.count === map.bridges.length)
+    expect(decks.length).toBeGreaterThanOrEqual(1)
   })
 
   it('stands the landmark at the middle of the arena', () => {
-    const landmark = rig.group.children.find((c) => c instanceof Mesh && !(c instanceof InstancedMesh))
+    const landmark = rig.group.children.find((c) => c instanceof Mesh && !(c instanceof InstancedMesh) && c.position.x !== 0)
     expect(landmark?.position.x).toBeCloseTo(map.landmark.pos.x)
     expect(landmark?.position.z).toBeCloseTo(map.landmark.pos.z)
   })

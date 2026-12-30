@@ -2,18 +2,25 @@ import { Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quate
 import type { ObstacleKind } from '../config/biomes'
 import { MAP } from '../config/mapgen'
 import type { GameMap, MapObstacle } from '../mapgen/types'
+import { sampleWater } from '../mapgen/blockers'
 import {
+  BRIDGE_MODEL_LENGTH,
+  buildBridge,
   buildDecoration,
   buildLandmark,
   buildObstacle,
   buildPatch,
   buildPath,
+  buildShoreProp,
+  buildWaterRibbon,
   buildWheat,
 } from './models/world'
-import { BIOME_LOOK } from '@/styles/tokens'
+import { BIOME_LOOK, WATER_LOOK } from '@/styles/tokens'
 
 /** Wheat clumps drawn per square unit of a wheat patch. */
 const WHEAT_DENSITY = 0.35
+/** Distance between the spots where reeds and crystals may grow along a bank. */
+const SHORE_SPACING = 1.6
 /** Turn between successive points of a sunflower spiral, which spreads points evenly. */
 const GOLDEN_ANGLE = 2.399963
 
@@ -49,6 +56,9 @@ export class MapRig {
     this.addObstacles(map)
     this.addStrips(map, look.path)
     this.addPatches(map, look.patch)
+    this.addWater(map)
+    this.addBridges(map)
+    this.addShore(map)
     this.addDecorations(map)
   }
 
@@ -121,6 +131,53 @@ export class MapRig {
         matrix.compose(position.set(patch.pos.x + Math.cos(angle) * r, 0, patch.pos.z + Math.sin(angle) * r), turn.setFromAxisAngle(UP, angle), scale.set(1, 1, 1))
         stalks.setMatrixAt(index++, matrix)
       }
+    })
+  }
+
+  /** Rivers and moats as flat ribbons with a bank, one draw call each. */
+  private addWater(map: GameMap): void {
+    const look = WATER_LOOK[map.biome]
+    for (const water of map.water) {
+      const geometry = buildWaterRibbon(water, look.surface, look.shore)
+      this.geometries.push(geometry)
+      const mesh = new Mesh(geometry, this.material)
+      mesh.frustumCulled = false
+      this.group.add(mesh)
+    }
+  }
+
+  /** Decks over the gaps in the water, stretched to the width of the water they cross. */
+  private addBridges(map: GameMap): void {
+    for (const kind of new Set(map.bridges.map((b) => b.kind))) {
+      const bridges = map.bridges.filter((b) => b.kind === kind)
+      const mesh = this.instanced(buildBridge(kind), bridges.length)
+      bridges.forEach((b, i) => {
+        matrix.compose(position.set(b.pos.x, 0, b.pos.z), turn.setFromAxisAngle(UP, b.rotation), scale.set(1, 1, b.length / BRIDGE_MODEL_LENGTH))
+        mesh.setMatrixAt(i, matrix)
+      })
+    }
+  }
+
+  /** Reeds, ice crystals or embers along both banks, left out where a bridge crosses. */
+  private addShore(map: GameMap): void {
+    const spots: { x: number; z: number; turn: number }[] = []
+    for (const water of map.water) {
+      sampleWater(water, SHORE_SPACING).forEach((p, i, all) => {
+        const next = all[(i + 1) % all.length] ?? p
+        const heading = Math.atan2(next.x - p.x, next.z - p.z)
+        if (map.bridges.some((b) => Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < MAP.bridgeGap + 1.5)) return
+        for (const side of [-1, 1]) {
+          // Alternate sides and wobble the distance so the bank looks grown, not planted.
+          if ((i + (side === 1 ? 1 : 0)) % 2 === 0) continue
+          const away = water.width / 2 + 0.45 + 0.3 * Math.abs(Math.sin(i * 12.9898 + side))
+          spots.push({ x: p.x + Math.cos(heading) * side * away, z: p.z - Math.sin(heading) * side * away, turn: i * 2.399 })
+        }
+      })
+    }
+    const mesh = this.instanced(buildShoreProp(map.biome), spots.length)
+    spots.forEach((spot, i) => {
+      matrix.compose(position.set(spot.x, 0, spot.z), turn.setFromAxisAngle(UP, spot.turn), scale.set(1, 1, 1))
+      mesh.setMatrixAt(i, matrix)
     })
   }
 
