@@ -5,6 +5,7 @@ import { CrownMark } from '@/components/CrownMark'
 import { Button } from '@/components/ui/Button'
 import { useUnitPortraits } from '@/features/art/useArt'
 import { InstallButton } from '@/features/install/InstallButton'
+import { SettingsSeal } from '@/features/settings/SettingsSeal'
 import { t, type TextKey } from '@/i18n'
 
 /** The drifting 3D backdrop is loaded on demand so the menu itself paints first. */
@@ -42,6 +43,7 @@ export function TitleScreen() {
         </div>
       )}
       <div className="absolute inset-0 bg-gradient-to-r from-wood via-wood/70 to-wood/10" aria-hidden />
+      <SettingsSeal />
 
       <div className="relative z-10 flex h-full items-center justify-between gap-6 p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))]">
         <section className="flex max-w-sm flex-col gap-3">

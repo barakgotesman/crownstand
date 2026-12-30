@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { MapsScreen } from '@/features/maps/MapsScreen'
 import { ResultScreen } from '@/features/result/ResultScreen'
+import { SettingsScreen } from '@/features/settings/SettingsScreen'
+import { useApplySettings } from '@/features/settings/useApplySettings'
 import { TitleScreen } from '@/features/title/TitleScreen'
 import { UnitsScreen } from '@/features/units/UnitsScreen'
 import { RotatePrompt } from '@/components/RotatePrompt'
@@ -20,6 +22,8 @@ function CurrentScreen() {
       return <UnitsScreen />
     case 'maps':
       return <MapsScreen />
+    case 'settings':
+      return <SettingsScreen />
     case 'match':
       return (
         <Suspense fallback={null}>
@@ -34,6 +38,7 @@ function CurrentScreen() {
 /** App shell: shows the current screen, with a rotate request on top while a phone is upright. */
 export function App() {
   const portraitPhone = usePortraitPhone()
+  useApplySettings()
   return (
     <>
       <CurrentScreen />

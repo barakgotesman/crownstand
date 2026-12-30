@@ -38,6 +38,14 @@ body {
   user-select: none;
 }
 
+/* The in-game reduced-motion setting does the same as the system one (see useApplySettings). */
+:root[data-reduced-motion='true'] *,
+:root[data-reduced-motion='true'] *::before,
+:root[data-reduced-motion='true'] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
+
 /* Honor the system setting: no sliding or sinking, only instant changes. */
 @media (prefers-reduced-motion: reduce) {
   *,
