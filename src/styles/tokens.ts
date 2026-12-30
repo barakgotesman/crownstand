@@ -163,3 +163,25 @@ export function applyTokens(root: HTMLElement): void {
   for (const [name, value] of Object.entries(RADIUS)) set(`--corner-${name}`, `${value}px`)
   for (const [name, value] of Object.entries(MOTION)) set(`--motion-${cssName(name)}`, `${value}ms`)
 }
+
+/**
+ * Colors of the effects: sparks, blasts, rings, smoke and dust. Written as hex numbers because the
+ * particle system takes numbers. Bright values on purpose: sparks and rings are drawn additively.
+ */
+export const FX_COLORS = {
+  flash: 0xffffff,
+  hit: 0xffe08a,
+  hitEnd: 0xff9a3c,
+  ember: 0xffa23a,
+  emberEnd: 0xff3d10,
+  smoke: 0x8a8174,
+  smokeDark: 0x3a332d,
+  dust: 0xcfc6b4,
+  gold: 0xf2c14e,
+  goldPale: 0xfff2a0,
+  heal: 0xcfffd8,
+  healEnd: 0x4fd98a,
+  rank: 0xcfeaff,
+  rankEnd: 0x6fb4ff,
+  water: 0xbfe6ff,
+} as const

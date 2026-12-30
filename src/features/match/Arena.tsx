@@ -4,6 +4,7 @@ import { MathUtils, PerspectiveCamera, type DirectionalLight, type Fog, type Hem
 import { MATCH, TIDE } from '@/game/config/match'
 import { CAMERA, cameraPose, initCamera, introPose, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { EffectsRig } from '@/game/rendering/effectsRig'
+import { useReducedMotion, useSettingsStore } from '@/features/settings/settingsStore'
 import { HealthBars } from '@/game/rendering/healthBars'
 import { groundPoint } from '@/game/rendering/groundPick'
 import { moodFor, tideProgress } from '@/game/rendering/lighting'
@@ -42,7 +43,9 @@ interface ArenaProps {
  */
 export function Arena({ controller, onEvents }: ArenaProps) {
   const tideRef = useRef<Mesh>(null)
-  const effects = useMemo(() => new EffectsRig(), [])
+  const lowGraphics = useSettingsStore((s) => s.settings.graphics === 'low')
+  const motionReduced = useReducedMotion()
+  const effects = useMemo(() => new EffectsRig({ lowGraphics, reducedMotion: motionReduced }), [lowGraphics, motionReduced])
   const units = useMemo(() => new UnitRig(), [])
   const world = useMemo(() => new MapRig(controller.state.map), [controller])
   const props = useMemo(() => new PropRig(controller.state.map.biome), [controller])
