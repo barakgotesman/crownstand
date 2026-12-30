@@ -4,9 +4,11 @@ export const MATCH = {
   dt: 1 / 30,
   warbandCount: 10,
   arenaRadius: 40,
-  /** Spawn ring radius as a fraction of the arena radius. */
-  spawnRingFactor: 0.8,
   startCoin: 5,
+  /** Radius of a walking unit, for bumping into obstacles. */
+  bodyRadius: 0.6,
+  /** Health an ember pit burns off a unit standing in it, per second. */
+  emberDamagePerSecond: 3,
   maxUnits: 8,
   maxRank: 3,
 
@@ -30,10 +32,8 @@ export const MATCH = {
   /** Units of one class that merge into a Knight. */
   knightingCount: 3,
 
-  chestCount: 14,
+  /** Coin lying on the map at the start; the map generator places it. */
   coinCount: 70,
-  impCount: 8,
-  boarCount: 1,
   /** Value of the coin a fallen unit leaves behind. */
   unitDropValue: 1,
   knightDropValue: 3,

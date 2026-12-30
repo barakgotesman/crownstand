@@ -1,4 +1,5 @@
 import { CREATURES } from '../config/match'
+import { pushOutOfObstacles } from './ground'
 import type { GameState, Unit } from './types'
 import { dist, stepToward } from './vec'
 
@@ -28,6 +29,7 @@ export function updateCreatures(state: GameState, dt: number): void {
 
     if (bestDist > stats.reach) {
       stepToward(creature.pos, prey.pos, stats.speed * dt)
+      pushOutOfObstacles(creature.pos, state.map)
     } else if (creature.cooldown === 0) {
       prey.hp -= stats.damage
       creature.cooldown = stats.cooldown

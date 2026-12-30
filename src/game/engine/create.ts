@@ -1,7 +1,9 @@
+import type { BiomeId } from '../config/biomes'
 import { CLASS_IDS, type ClassId } from '../config/classes'
 import { MATCH, TIDE, WARBAND_NAMES, CREATURES } from '../config/match'
-import { createRng, type Rng } from './rng'
-import type { GameState, Personality, Vec2, Warband } from './types'
+import { generateMap } from '../mapgen'
+import { createRng } from './rng'
+import type { Creature, GameState, Personality, Vec2, Warband } from './types'
 import { makeUnit } from './units'
 
 const PERSONALITIES: readonly Personality[] = ['bold', 'greedy', 'cautious']
@@ -10,24 +12,26 @@ export interface MatchOptions {
   seed: number
   /** Class the player starts with, or null for a bot-only match. */
   playerClass: ClassId | null
+  /** Biome of the arena, or omitted to pick one from the seed. */
+  biome?: BiomeId | null
 }
 
-/** A random point in a disc around the arena middle, evenly spread over the area. */
-function pointInDisc(rng: Rng, radius: number): Vec2 {
-  const angle = rng.range(0, Math.PI * 2)
-  const r = Math.sqrt(rng.next()) * radius
-  return { x: Math.cos(angle) * r, z: Math.sin(angle) * r }
+/** A wild creature at full health, standing at its den. */
+function wildCreature(state: GameState, kind: Creature['kind'], pos: Vec2): Creature {
+  const hp = CREATURES[kind].hp
+  return { id: state.nextId++, kind, hp, maxHp: hp, pos: { ...pos }, prev: { ...pos }, cooldown: 0 }
 }
 
 /**
- * Builds a new match: ten warbands on a ring, with chests, coin and creatures scattered
- * around. The same seed always gives the same match.
+ * Builds a new match on a generated map: ten warbands at its spawns, with chests, coin and
+ * creatures where the map puts them. The same seed and biome always give the same match.
  * @param options - Seed and the player's class.
  * @returns A fresh game state at time zero.
  */
 export function createMatch(options: MatchOptions): GameState {
   const rng = createRng(options.seed)
-  const arenaRadius = MATCH.arenaRadius
+  const map = generateMap(options.seed, options.biome ?? null)
+  const arenaRadius = map.arenaRadius
 
   const finalAngle = rng.range(0, Math.PI * 2)
   const finalDistance = rng.range(0, arenaRadius * TIDE.finalCenterMaxFraction)
@@ -38,6 +42,7 @@ export function createMatch(options: MatchOptions): GameState {
     time: 0,
     nextId: 1,
     arenaRadius,
+    map,
     warbands: [],
     chests: [],
     coins: [],
@@ -55,11 +60,11 @@ export function createMatch(options: MatchOptions): GameState {
   }
 
   for (let i = 0; i < MATCH.warbandCount; i++) {
-    const angle = (i / MATCH.warbandCount) * Math.PI * 2 + rng.range(-0.1, 0.1)
-    const ring = arenaRadius * MATCH.spawnRingFactor + rng.range(-1, 1)
     const isPlayer = i === 0 && options.playerClass !== null
     const classId = isPlayer && options.playerClass ? options.playerClass : rng.pick(CLASS_IDS)
-    const leader = { x: Math.cos(angle) * ring, z: Math.sin(angle) * ring }
+    const spawn = map.spawns[i]
+    if (!spawn) throw new Error(`Map has no spawn ${i}`)
+    const leader = { ...spawn }
     const warband: Warband = {
       id: i,
       name: WARBAND_NAMES[i] ?? `Warband ${i + 1}`,
@@ -81,19 +86,9 @@ export function createMatch(options: MatchOptions): GameState {
     state.warbands.push(warband)
   }
 
-  for (let i = 0; i < MATCH.chestCount; i++) {
-    state.chests.push({ id: state.nextId++, pos: pointInDisc(rng, arenaRadius * 0.65) })
-  }
-  for (let i = 0; i < MATCH.coinCount; i++) {
-    state.coins.push({ id: state.nextId++, pos: pointInDisc(rng, arenaRadius * 0.85), value: 1 })
-  }
-  for (let i = 0; i < MATCH.impCount; i++) {
-    const pos = pointInDisc(rng, arenaRadius * 0.6)
-    state.creatures.push({ id: state.nextId++, kind: 'imp', hp: CREATURES.imp.hp, maxHp: CREATURES.imp.hp, pos, prev: { ...pos }, cooldown: 0 })
-  }
-  for (let i = 0; i < MATCH.boarCount; i++) {
-    const pos = pointInDisc(rng, arenaRadius * 0.15)
-    state.creatures.push({ id: state.nextId++, kind: 'boar', hp: CREATURES.boar.hp, maxHp: CREATURES.boar.hp, pos, prev: { ...pos }, cooldown: 0 })
-  }
+  for (const pos of map.chests) state.chests.push({ id: state.nextId++, pos: { ...pos } })
+  for (const pos of map.coins) state.coins.push({ id: state.nextId++, pos: { ...pos }, value: 1 })
+  for (const pos of map.imps) state.creatures.push(wildCreature(state, 'imp', pos))
+  for (const pos of map.boars) state.creatures.push(wildCreature(state, 'boar', pos))
   return state
 }

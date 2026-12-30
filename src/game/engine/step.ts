@@ -2,6 +2,7 @@ import { MATCH } from '../config/match'
 import { tryOpenChest } from './chests'
 import { removeDead, runCombat } from './combat'
 import { updateCreatures } from './creatures'
+import { applyEmberDamage } from './ground'
 import { moveLeader, updateFormation } from './movement'
 import { applyTideDamage, updateTide } from './tide'
 import type { Command, Commands, GameEvent, GameState, Warband } from './types'
@@ -96,6 +97,7 @@ export function stepMatch(state: GameState, commands: Commands, dt: number = MAT
   runCombat(state, dt)
   updateTide(state)
   applyTideDamage(state, dt)
+  applyEmberDamage(state, dt)
   removeDead(state)
   collectCoins(state)
 

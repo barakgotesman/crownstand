@@ -1,4 +1,5 @@
 import type { ClassId } from '../config/classes'
+import type { GameMap } from '../mapgen/types'
 import type { Rng } from './rng'
 
 /** A point or direction on the ground plane (x to the right, z toward the viewer). */
@@ -110,6 +111,8 @@ export interface GameState {
   time: number
   nextId: number
   arenaRadius: number
+  /** The generated arena: obstacles, special ground and where everything starts. */
+  map: GameMap
   warbands: Warband[]
   chests: Chest[]
   coins: Coin[]

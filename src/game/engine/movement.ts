@@ -1,5 +1,6 @@
 import { statsFor } from '../config/classes'
 import { MATCH } from '../config/match'
+import { groundSpeedFactor, pushOutOfObstacles } from './ground'
 import { nearestEnemy } from './targeting'
 import type { Command, GameState, Warband } from './types'
 import { formationSlot } from './units'
@@ -25,7 +26,7 @@ export function moveLeader(state: GameState, warband: Warband, command: Command,
   else warband.march = Math.min(1, warband.march + MATCH.marchRecharge * dt)
   if (!warband.moving) return
 
-  const speed = MATCH.baseSpeed * (warband.marching ? MATCH.marchSpeedFactor : 1)
+  const speed = MATCH.baseSpeed * (warband.marching ? MATCH.marchSpeedFactor : 1) * groundSpeedFactor(state.map, warband.leader)
   const scale = (Math.min(steer, 1) / steer) * speed * dt
   const limit = state.arenaRadius - 1
   const x = warband.leader.x + command.move.x * scale
@@ -34,6 +35,7 @@ export function moveLeader(state: GameState, warband: Warband, command: Command,
   const k = r > limit ? limit / r : 1
   warband.leader.x = x * k
   warband.leader.z = z * k
+  pushOutOfObstacles(warband.leader, state.map)
 }
 
 /**
@@ -49,17 +51,20 @@ export function updateFormation(state: GameState, warband: Warband, dt: number):
     const slot = formationSlot(index, count, warband.leader)
     if (warband.moving) {
       stepToward(unit.pos, slot, MATCH.formationSpeed * dt)
+      pushOutOfObstacles(unit.pos, state.map)
       return
     }
     const { range } = statsFor(unit.classId, warband.ranks[unit.classId], unit.knight)
     const target = nearestEnemy(state, warband.id, unit.pos, range + MATCH.lungeLeash)
     if (!target) {
       stepToward(unit.pos, slot, MATCH.formationSpeed * dt)
+      pushOutOfObstacles(unit.pos, state.map)
       return
     }
     if (dist(unit.pos, target.pos) <= range * 0.9) return // In reach: hold the ground.
     const next = { ...unit.pos }
     stepToward(next, target.pos, MATCH.lungeSpeed * dt)
+    pushOutOfObstacles(next, state.map)
     if (dist(next, slot) <= MATCH.lungeLeash) unit.pos = next
   })
 }
