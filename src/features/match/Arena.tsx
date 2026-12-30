@@ -1,12 +1,14 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { MathUtils, PerspectiveCamera, type Mesh } from 'three'
-import { MATCH } from '@/game/config/match'
+import { MathUtils, PerspectiveCamera, type DirectionalLight, type Fog, type HemisphereLight, type Mesh } from 'three'
+import { MATCH, TIDE } from '@/game/config/match'
 import { CAMERA, cameraPose, initCamera, introPose, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { EffectsRig } from '@/game/rendering/effectsRig'
 import { HealthBars } from '@/game/rendering/healthBars'
 import { groundPoint } from '@/game/rendering/groundPick'
+import { moodFor, tideProgress } from '@/game/rendering/lighting'
 import { MapRig } from '@/game/rendering/mapRig'
+import { SkyRig } from '@/game/rendering/skyRig'
 import { BIOME_LOOK, UI_COLORS } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
 import { WarbandRings } from '@/game/rendering/warbandRing'
@@ -45,6 +47,11 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const props = useMemo(() => new PropRig(controller.state.map.biome), [controller])
   const rings = useMemo(() => new WarbandRings(), [])
   const bars = useMemo(() => new HealthBars(), [])
+  const sky = useMemo(() => new SkyRig(), [])
+  const hemiRef = useRef<HemisphereLight>(null)
+  const keyRef = useRef<DirectionalLight>(null)
+  /** Tide progress when the mood was last applied; -1 means not yet, so the first frame sets it. */
+  const moodProgress = useRef(-1)
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
   const sceneCamera = useThree((s) => s.camera)
 
@@ -77,11 +84,12 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       world.dispose()
       rings.dispose()
       bars.dispose()
+      sky.dispose()
     },
-    [units, props, effects, world, rings, bars],
+    [units, props, effects, world, rings, bars, sky],
   )
 
-  useFrame(({ camera: view }, delta) => {
+  useFrame(({ camera: view, scene }, delta) => {
     controller.tickIntro(delta)
     const events = controller.advance(delta)
     onEvents?.(events)
@@ -98,6 +106,30 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     bars.draw(state, alpha, view.quaternion)
     props.draw(state, alpha, delta)
     effects.update(delta)
+
+    // The mood follows the Tide: golden and bright while the circle is wide, harsh and red as it closes.
+    // Colors are only reapplied when the Tide has moved a little, so this costs almost nothing.
+    const progress = tideProgress(state.tide.radius, state.arenaRadius, TIDE.finalRadius, state.tide.suddenDeath)
+    if (moodProgress.current < 0 || Math.abs(progress - moodProgress.current) > 0.003) {
+      moodProgress.current = progress
+      const mood = moodFor(state.map.biome, progress)
+      hemiRef.current?.color.set(mood.hemiSky)
+      hemiRef.current?.groundColor.set(mood.hemiGround)
+      if (hemiRef.current) hemiRef.current.intensity = mood.hemiIntensity
+      if (keyRef.current) {
+        keyRef.current.color.set(mood.key)
+        keyRef.current.intensity = mood.keyIntensity
+        keyRef.current.position.set(...mood.keyPosition)
+      }
+      const fog = scene.fog as Fog | null
+      if (fog) {
+        fog.color.set(mood.fog)
+        fog.near = mood.fogNear
+        fog.far = mood.fogFar
+      }
+      sky.update(mood)
+    }
+    sky.follow(view.position)
 
     const tide = tideRef.current
     if (tide) {
@@ -131,13 +163,16 @@ export function Arena({ controller, onEvents }: ArenaProps) {
 
   const arenaRadius = controller.state.arenaRadius
   const look = BIOME_LOOK[controller.state.map.biome]
+  const mood = moodFor(controller.state.map.biome, 0)
 
   return (
     <>
-      <color attach="background" args={[look.fog]} />
-      <fog attach="fog" args={[look.fog, 45, 95]} />
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[20, 40, 10]} intensity={1.6} />
+      <color attach="background" args={[mood.skyHorizon]} />
+      <fog attach="fog" args={[mood.fog, mood.fogNear, mood.fogFar]} />
+      {/* One warm key light and a soft sky-and-ground fill; both change with the Tide (see lighting.ts). */}
+      <hemisphereLight ref={hemiRef} args={[mood.hemiSky, mood.hemiGround, mood.hemiIntensity]} />
+      <directionalLight ref={keyRef} color={mood.key} position={[...mood.keyPosition]} intensity={mood.keyIntensity} />
+      <primitive object={sky.group} />
 
       {/* Ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
