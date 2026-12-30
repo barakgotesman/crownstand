@@ -98,7 +98,19 @@ Numbers below are starting values from the first prototype. They live in `src/ga
 | **Herbalist** | a village healer who knows the old plants | healer | weak staff strike | heals the most wounded ally | **Knight of the Grove:** heals in an area |
 | **Peddler** | a traveling trader who smells coin | collector | quick short strike | chance of bonus coin | **Knight of the Purse:** pulls coin from afar |
 
-Wild creatures (neutral): **Bog Imps** (small, common, mischievous) and the **Cinder Boar** (large, rare, touched by the Tide, drops a Relic).
+Wild creatures (neutral, killed for coin). Each biome holds its own kinds, so every map has at least two different creatures to hunt besides the coin lying around:
+
+| Creature | Lives in | Who they are | Coin |
+|---|---|---|---|
+| **Bog Imp** | Kingsmead ditches, Drowned Abbey | small, common, mischievous | 2 |
+| **Field Wolf** | Kingsmead | quick and low, hunts in pairs | 3 |
+| **Mire Wight** | Drowned Abbey | a drowned monk, slow, tough, hits hard | 7 |
+| **Rime Wolf** | Wyrmpass | a frost-touched wolf of the pass | 4 |
+| **Frost Troll** | Wyrmpass | the great beast of the pass, rare | 12 |
+| **Cinder Hound** | Ashen Keep | a hound touched by the Tide, quick and scorched | 4 |
+| **Cinder Boar** | Ashen Keep | the great beast, large, rare, touched by the Tide, drops a Relic | 10 |
+
+Creatures never join a warband; they bite units that stray close, and drop coin when they fall. Their health bars show only when the player is near them.
 
 ### Vocabulary
 
@@ -141,6 +153,9 @@ Every class must be recognizable as a solid black shape from the gameplay camera
 | Peddler | low and lumpy: huge sack | stubby torso, felt cap with a feather, overflowing sack of pots, cloth and candlesticks, walking stick | sack shifts on back | quick double jab with the stick |
 | Bog Imp | squat blob with ears | body, two eyes, ears, tiny feet | breathing squash | hop and bite |
 | Cinder Boar | long wedge with tusks | body, head, tusks, mane ridge, legs | snorts embers | lower head, charge |
+| Field Wolf, Rime Wolf, Cinder Hound | low lean wedge with pricked ears and a tail | body, head, ears, tail, four legs (coat and glow differ by kind) | breathes, ears and tail twitch | crouch, pounce and bite |
+| Mire Wight | tall hunched hood | hooded robe, head, long arms, tattered hem, glow | sways slowly | heavy two-handed swing |
+| Frost Troll | huge round shoulders | body, head, long arms, club, ice crest | breathes frost | overhead slam |
 | Supply chest | banded box | base, hinged lid, iron bands, seal | faint rattle | lid flips, burst of coin |
 | Coin | thick stamped disc | disc with raised emblem | spin and bob | arcs toward the collector |
 | Cinder Tide | wall of flame tongues | instanced flame shapes, ember particles, charred ground | constant flicker | surges when the circle shrinks |
