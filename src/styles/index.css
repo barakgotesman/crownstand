@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+
+/* Placeholder tokens. The real palette, type and spacing arrive in milestone 4. */
+:root {
+  --bg: #1b1410;
+  --fg: #f3e7d0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+  overscroll-behavior: none;
+  user-select: none;
+}
