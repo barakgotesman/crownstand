@@ -16,9 +16,37 @@ export type ObstacleKind =
   | 'rubble'
   | 'beam'
   | 'brazier'
+  | 'ridge'
+  | 'ruinWall'
 
 /** Special ground: tall wheat hides units, mire slows, ice speeds and loosens, ember pits burn. */
 export type PatchKind = 'wheat' | 'mire' | 'ice' | 'embers'
+
+/** What the water is: a river, a canal around the middle, a frozen river or a moat of fire. */
+export type WaterKind = 'river' | 'canal' | 'frozenRiver' | 'lavaMoat'
+
+/** Water either runs across the arena as a winding river or rings the middle as a moat. */
+export type WaterShape = 'river' | 'moat'
+
+/** How a warband gets over the water: planks, a stone bridge, an ice bridge or a stone causeway. */
+export type BridgeKind = 'plank' | 'stone' | 'ice' | 'causeway'
+
+export interface WaterDef {
+  kind: WaterKind
+  shape: WaterShape
+  bridge: BridgeKind
+  /** How many crossings the water has; each is a chokepoint where warbands meet. */
+  bridges: readonly [min: number, max: number]
+}
+
+/** A broken wall of rock or ruin with narrow passes through it. */
+export interface WallDef {
+  /** Obstacle kind each wall piece is drawn and blocks as. */
+  kind: ObstacleKind
+  radius: number
+  /** Walls per map. */
+  count: number
+}
 
 export interface ObstacleDef {
   kind: ObstacleKind
@@ -35,6 +63,9 @@ export interface BiomeDef {
   landmarkRadius: number
   obstacles: readonly ObstacleDef[]
   patch: PatchKind
+  water: WaterDef
+  /** Walls with passes, in biomes that have them. */
+  wall: WallDef | null
 }
 
 /** The four biomes: what stands in the middle, what gets in the way and what the ground does. */
@@ -49,6 +80,8 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
       { kind: 'orchardTree', radius: 1.1, weight: 3 },
     ],
     patch: 'wheat',
+    water: { kind: 'river', shape: 'river', bridge: 'plank', bridges: [3, 4] },
+    wall: null,
   },
   drownedAbbey: {
     id: 'drownedAbbey',
@@ -60,6 +93,8 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
       { kind: 'willow', radius: 1.5, weight: 3 },
     ],
     patch: 'mire',
+    water: { kind: 'canal', shape: 'moat', bridge: 'stone', bridges: [3, 4] },
+    wall: null,
   },
   wyrmpass: {
     id: 'wyrmpass',
@@ -71,6 +106,8 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
       { kind: 'palisade', radius: 1.5, weight: 2 },
     ],
     patch: 'ice',
+    water: { kind: 'frozenRiver', shape: 'river', bridge: 'ice', bridges: [3, 4] },
+    wall: { kind: 'ridge', radius: 1.3, count: 2 },
   },
   ashenKeep: {
     id: 'ashenKeep',
@@ -82,6 +119,8 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
       { kind: 'brazier', radius: 0.9, weight: 2 },
     ],
     patch: 'embers',
+    water: { kind: 'lavaMoat', shape: 'moat', bridge: 'causeway', bridges: [3, 4] },
+    wall: { kind: 'ruinWall', radius: 1.3, count: 2 },
   },
 }
 

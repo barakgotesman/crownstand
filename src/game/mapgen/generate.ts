@@ -3,14 +3,20 @@ import { MAP, MAP_GENERATOR_VERSION } from '../config/mapgen'
 import { MATCH } from '../config/match'
 import { createRng, type Rng } from '../engine/rng'
 import type { Vec2 } from '../engine/types'
+import { edgeDistance, waterBlockers, type Blocker } from './blockers'
 import { deriveSeed, distance, distanceToSegment, pointInDisc, polar } from './geometry'
-import type { GameMap, MapDecoration, MapLandmark, MapObstacle, MapPatch, MapPath, MapPoi, PoiKind } from './types'
+import { chestBand, placeWalls, placeWater, routePaths } from './terrain'
+import type { GameMap, MapBridge, MapDecoration, MapLandmark, MapObstacle, MapPatch, MapPath, MapPoi, PoiKind } from './types'
 
 /** Order points of interest are filled in: four chest clusters for fair supplies, then the great beast and dens. */
 const POI_ORDER: readonly PoiKind[] = ['chests', 'chests', 'chests', 'chests', 'boarDen', 'impDen', 'impDen']
 
 /** Tries for each random placement before it is skipped. */
 const PLACEMENT_TRIES = 60
+/** Tries for a point of interest, which has the most to keep clear of. */
+const POI_TRIES = 150
+/** A point of interest keeps this far from the middle of a bridge. */
+const POI_BRIDGE_CLEARANCE = 7
 
 /** Places the ten spawns evenly around an outer ring, each nudged a little off its mark. */
 function placeSpawns(rng: Rng, radius: number): Vec2[] {
@@ -22,45 +28,38 @@ function placeSpawns(rng: Rng, radius: number): Vec2[] {
 
 /**
  * Places 5 to 7 points of interest between the landmark and the spawns, well apart from each
- * other. Chest clusters take evenly spaced directions around the ring so every spawn has
- * supplies at a similar distance; dens go wherever there is room.
+ * other and clear of the water and its bridges. Chest clusters take evenly spaced directions
+ * around the ring so every spawn has supplies at a similar distance; dens go wherever there is room.
  */
-function placePois(rng: Rng, radius: number, landmark: MapLandmark, spawns: Vec2[]): MapPoi[] {
+function placePois(rng: Rng, biome: BiomeDef, radius: number, landmark: MapLandmark, spawns: Vec2[], water: Blocker[], bridges: MapBridge[]): MapPoi[] {
   const wanted = MAP.poiMin + rng.int(MAP.poiMax - MAP.poiMin + 1)
   const kinds = POI_ORDER.slice(0, wanted)
   const chestClusters = kinds.filter((k) => k === 'chests').length
   const firstChestAngle = rng.range(0, Math.PI * 2)
+  const band = chestBand(biome, radius)
   let chestIndex = 0
 
   const pois: MapPoi[] = []
   for (const kind of kinds) {
     const sector = kind === 'chests' ? firstChestAngle + (chestIndex++ / chestClusters) * Math.PI * 2 : null
-    for (let attempt = 0; attempt < PLACEMENT_TRIES; attempt++) {
-      const angle = sector === null ? rng.range(0, Math.PI * 2) : sector + rng.range(-MAP.chestSectorJitter, MAP.chestSectorJitter)
-      const [inner, outer] = sector === null ? [MAP.poiInner, MAP.poiOuter] : [MAP.chestInner, MAP.chestOuter]
+    for (let attempt = 0; attempt < POI_TRIES; attempt++) {
+      // A chest cluster that cannot stand in its own direction (water is in the way) strays further each try.
+      const stray = Math.min(1.2, MAP.chestSectorJitter * (1 + attempt / 20))
+      const angle = sector === null ? rng.range(0, Math.PI * 2) : sector + rng.range(-stray, stray)
+      const [inner, outer] = sector === null ? [MAP.poiInner, MAP.poiOuter] : band
       const pos = polar(angle, radius * rng.range(inner, outer))
       const clear =
         distance(pos, landmark.pos) >= landmark.radius + 6 &&
         spawns.every((s) => distance(pos, s) >= MAP.spawnClearance) &&
-        pois.every((p) => distance(pos, p.pos) >= MAP.poiSpacing)
+        pois.every((p) => distance(pos, p.pos) >= MAP.poiSpacing) &&
+        edgeDistance(pos, water) >= MAP.waterPoiClearance &&
+        bridges.every((b) => distance(pos, b.pos) >= POI_BRIDGE_CLEARANCE)
       if (!clear) continue
       pois.push({ kind, pos })
       break
     }
   }
   return pois
-}
-
-/** Walkable corridors from each spawn to a point just short of the landmark. */
-function carvePaths(spawns: Vec2[], landmark: MapLandmark): MapPath[] {
-  return spawns.map((from) => {
-    const d = distance(from, landmark.pos) || 1
-    const stop = landmark.radius + MAP.pathStopShort
-    return {
-      from,
-      to: { x: landmark.pos.x + ((from.x - landmark.pos.x) / d) * stop, z: landmark.pos.z + ((from.z - landmark.pos.z) / d) * stop },
-    }
-  })
 }
 
 /** Picks an obstacle kind, favoring the ones the biome uses most. */
@@ -75,27 +74,32 @@ function pickObstacle(rng: Rng, defs: readonly ObstacleDef[]): ObstacleDef {
   return last
 }
 
+/** Everything obstacle clusters have to keep clear of. */
+interface Keepout {
+  landmark: MapLandmark
+  spawns: Vec2[]
+  pois: MapPoi[]
+  paths: MapPath[]
+  water: Blocker[]
+  bridges: MapBridge[]
+  /** Wall pieces already standing, which clusters must not overlap. */
+  walls: MapObstacle[]
+}
+
 /**
  * Fills a few clusters with obstacles by dart throwing: random points are kept when they are
  * far enough from everything already placed, which gives the even, natural spacing of
- * Poisson-disk sampling. Spawns, points of interest, the landmark and the paths stay clear.
+ * Poisson-disk sampling. Spawns, points of interest, the landmark, the paths, the water and the
+ * bridge approaches stay clear.
  */
-function placeObstacles(
-  rng: Rng,
-  biome: BiomeDef,
-  radius: number,
-  landmark: MapLandmark,
-  spawns: Vec2[],
-  pois: MapPoi[],
-  paths: MapPath[],
-): MapObstacle[] {
+function placeObstacles(rng: Rng, biome: BiomeDef, radius: number, keep: Keepout): MapObstacle[] {
   const centers: Vec2[] = []
   for (let attempt = 0; attempt < PLACEMENT_TRIES * MAP.clusterCount && centers.length < MAP.clusterCount; attempt++) {
     const pos = pointInDisc(rng, radius * 0.85)
     if (centers.every((c) => distance(pos, c) >= MAP.clusterSpacing)) centers.push(pos)
   }
 
-  const obstacles: MapObstacle[] = []
+  const obstacles: MapObstacle[] = [...keep.walls]
   for (const center of centers) {
     let placed = 0
     for (let attempt = 0; attempt < PLACEMENT_TRIES * MAP.obstaclesPerCluster && placed < MAP.obstaclesPerCluster; attempt++) {
@@ -103,27 +107,30 @@ function placeObstacles(
       const pos = pointInDisc(rng, MAP.clusterRadius, center)
       const free =
         Math.hypot(pos.x, pos.z) + def.radius <= radius - 1 &&
-        distance(pos, landmark.pos) >= landmark.radius + def.radius + MAP.landmarkClearance &&
-        spawns.every((s) => distance(pos, s) >= MAP.spawnClearance) &&
-        pois.every((p) => distance(pos, p.pos) >= MAP.poiClearance) &&
-        paths.every((p) => distanceToSegment(pos, p.from, p.to) >= MAP.pathHalfWidth + def.radius) &&
+        distance(pos, keep.landmark.pos) >= keep.landmark.radius + def.radius + MAP.landmarkClearance &&
+        keep.spawns.every((s) => distance(pos, s) >= MAP.spawnClearance) &&
+        keep.pois.every((p) => distance(pos, p.pos) >= MAP.poiClearance) &&
+        keep.paths.every((p) => distanceToSegment(pos, p.from, p.to) >= MAP.pathHalfWidth + def.radius) &&
+        edgeDistance(pos, keep.water) >= def.radius + 1 &&
+        keep.bridges.every((b) => distance(pos, b.pos) >= MAP.bridgeWidth + def.radius + 2) &&
         obstacles.every((o) => distance(pos, o.pos) >= Math.max(MAP.obstacleSpacing, o.radius + def.radius + 0.5))
       if (!free) continue
       obstacles.push({ kind: def.kind, pos, radius: def.radius, rotation: rng.range(0, Math.PI * 2) })
       placed++
     }
   }
-  return obstacles
+  return obstacles.slice(keep.walls.length)
 }
 
-/** Lays down the biome's special ground, keeping it off the spawns so nobody starts in a hazard. */
-function placePatches(rng: Rng, biome: BiomeDef, radius: number, spawns: Vec2[]): MapPatch[] {
+/** Lays down the biome's special ground on dry land, keeping it off the spawns so nobody starts in a hazard. */
+function placePatches(rng: Rng, biome: BiomeDef, radius: number, spawns: Vec2[], water: Blocker[]): MapPatch[] {
   const patches: MapPatch[] = []
   for (let i = 0; i < MAP.patchCount; i++) {
     const patchRadius = rng.range(MAP.patchMinRadius, MAP.patchMaxRadius)
     for (let attempt = 0; attempt < PLACEMENT_TRIES; attempt++) {
       const pos = pointInDisc(rng, radius * 0.9 - patchRadius)
       if (spawns.some((s) => distance(pos, s) < MAP.patchSpawnClearance + patchRadius)) continue
+      if (edgeDistance(pos, water) < patchRadius) continue
       patches.push({ kind: biome.patch, pos, radius: patchRadius })
       break
     }
@@ -154,23 +161,24 @@ function populatePois(pois: MapPoi[]): { chests: Vec2[]; imps: Vec2[]; boars: Ve
   return { chests, imps, boars }
 }
 
-/** True when a point is clear of every obstacle and the landmark by at least `gap`. */
-function isOpen(pos: Vec2, radius: number, obstacles: MapObstacle[], landmark: MapLandmark, gap: number): boolean {
+/** True when a point is clear of every obstacle, the landmark and the water by at least `gap`. */
+function isOpen(pos: Vec2, radius: number, obstacles: MapObstacle[], landmark: MapLandmark, water: Blocker[], gap: number): boolean {
   return (
     Math.hypot(pos.x, pos.z) <= radius - 1 &&
     distance(pos, landmark.pos) >= landmark.radius + gap &&
-    obstacles.every((o) => distance(pos, o.pos) >= o.radius + gap)
+    obstacles.every((o) => distance(pos, o.pos) >= o.radius + gap) &&
+    edgeDistance(pos, water) >= gap
   )
 }
 
 /** Scatters coin: an equal share near every spawn so none starts poor, and the rest across the arena. */
-function scatterCoins(rng: Rng, radius: number, spawns: Vec2[], obstacles: MapObstacle[], landmark: MapLandmark): Vec2[] {
+function scatterCoins(rng: Rng, radius: number, spawns: Vec2[], obstacles: MapObstacle[], landmark: MapLandmark, water: Blocker[]): Vec2[] {
   const coins: Vec2[] = []
   const perSpawn = Math.floor((MATCH.coinCount * MAP.coinSpawnShare) / spawns.length)
   const place = (around: Vec2, reach: number): void => {
     for (let attempt = 0; attempt < PLACEMENT_TRIES; attempt++) {
       const pos = pointInDisc(rng, reach, around)
-      if (!isOpen(pos, radius, obstacles, landmark, MAP.coinObstacleClearance)) continue
+      if (!isOpen(pos, radius, obstacles, landmark, water, MAP.coinObstacleClearance)) continue
       coins.push(pos)
       return
     }
@@ -182,11 +190,11 @@ function scatterCoins(rng: Rng, radius: number, spawns: Vec2[], obstacles: MapOb
 }
 
 /** Scatters scenery that has no effect on play. */
-function scatterDecorations(rng: Rng, radius: number, obstacles: MapObstacle[], landmark: MapLandmark): MapDecoration[] {
+function scatterDecorations(rng: Rng, radius: number, obstacles: MapObstacle[], landmark: MapLandmark, water: Blocker[]): MapDecoration[] {
   const decorations: MapDecoration[] = []
   for (let i = 0; i < MAP.decorationCount; i++) {
     const pos = pointInDisc(rng, radius - 1)
-    if (!isOpen(pos, radius, obstacles, landmark, 0.5)) continue
+    if (!isOpen(pos, radius, obstacles, landmark, water, 0.5)) continue
     decorations.push({ pos, rotation: rng.range(0, Math.PI * 2), scale: rng.range(0.7, 1.3) })
   }
   return decorations
@@ -199,8 +207,9 @@ export function pickBiome(seed: number): BiomeId {
 
 /**
  * Makes one candidate map. It follows the steps of the design: a round arena with the landmark
- * near the middle, ten spawns on an outer ring, points of interest, paths, obstacle clusters,
- * special ground and scattered coin. It is not yet validated; `generateMap` does that.
+ * near the middle, ten spawns on an outer ring, water with its bridges, points of interest,
+ * broken walls with passes, corridors that run over the bridges, obstacle clusters, special ground
+ * and scattered coin. It is not yet validated; `generateMap` does that.
  * Only the seeded generator is used, so the same inputs always give the same map.
  * @param seed - Match seed.
  * @param biome - Biome to build.
@@ -214,13 +223,16 @@ export function generateCandidate(seed: number, biome: BiomeId, attempt: number)
 
   const landmark: MapLandmark = { kind: def.landmark, pos: pointInDisc(rng, MAP.landmarkWander), radius: def.landmarkRadius }
   const spawns = placeSpawns(rng, radius)
-  const pois = placePois(rng, radius, landmark, spawns)
-  const paths = carvePaths(spawns, landmark)
-  const obstacles = placeObstacles(rng, def, radius, landmark, spawns, pois, paths)
-  const patches = placePatches(rng, def, radius, spawns)
+  const { water, bridges } = placeWater(rng, def, radius, landmark, spawns)
+  const wet = waterBlockers({ water, bridges })
+  const pois = placePois(rng, def, radius, landmark, spawns, wet, bridges)
+  const walls = placeWalls(rng, def, radius, landmark, spawns, pois, wet)
+  const paths = routePaths(spawns, landmark, wet, bridges)
+  const obstacles = [...walls, ...placeObstacles(rng, def, radius, { landmark, spawns, pois, paths, water: wet, bridges, walls })]
+  const patches = placePatches(rng, def, radius, spawns, wet)
   const { chests, imps, boars } = populatePois(pois)
-  const coins = scatterCoins(rng, radius, spawns, obstacles, landmark)
-  const decorations = scatterDecorations(rng, radius, obstacles, landmark)
+  const coins = scatterCoins(rng, radius, spawns, obstacles, landmark, wet)
+  const decorations = scatterDecorations(rng, radius, obstacles, landmark, wet)
 
   return {
     seed,
@@ -233,6 +245,8 @@ export function generateCandidate(seed: number, biome: BiomeId, attempt: number)
     pois,
     paths,
     obstacles,
+    water,
+    bridges,
     patches,
     chests,
     imps,

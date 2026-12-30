@@ -62,7 +62,8 @@ describe.each(BIOME_IDS)('%s maps', (biome) => {
   })
 
   it('have 5 to 7 points of interest and obstacles only of the biome', () => {
-    const kinds = new Set(BIOMES[biome].obstacles.map((o) => o.kind))
+    const wall = BIOMES[biome].wall
+    const kinds = new Set([...BIOMES[biome].obstacles.map((o) => o.kind), ...(wall ? [wall.kind] : [])])
     for (const map of maps) {
       expect(map.pois.length).toBeGreaterThanOrEqual(MAP.poiMin)
       expect(map.pois.length).toBeLessThanOrEqual(MAP.poiMax)

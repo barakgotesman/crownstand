@@ -1,4 +1,4 @@
-import type { BiomeId, LandmarkKind, ObstacleKind, PatchKind } from '../config/biomes'
+import type { BiomeId, BridgeKind, LandmarkKind, ObstacleKind, PatchKind, WaterKind } from '../config/biomes'
 import type { Vec2 } from '../engine/types'
 
 export interface MapLandmark {
@@ -21,6 +21,26 @@ export interface MapPatch {
   kind: PatchKind
   pos: Vec2
   radius: number
+}
+
+/** A river, canal or moat: a winding line with a width. Walkers cannot cross it except at bridges. */
+export interface MapWater {
+  kind: WaterKind
+  width: number
+  /** True for a moat that loops back on itself. */
+  closed: boolean
+  /** Points on the centre line, a couple of units apart. */
+  points: Vec2[]
+}
+
+/** A crossing over the water: a gap in it, with a deck. A chokepoint where warbands meet. */
+export interface MapBridge {
+  kind: BridgeKind
+  pos: Vec2
+  /** Turn about the vertical axis that points the deck's length across the water. */
+  rotation: number
+  length: number
+  width: number
 }
 
 export type PoiKind = 'chests' | 'impDen' | 'boarDen'
@@ -57,7 +77,10 @@ export interface GameMap {
   spawns: Vec2[]
   pois: MapPoi[]
   paths: MapPath[]
+  /** Includes the pieces of broken walls, which leave narrow passes between them. */
   obstacles: MapObstacle[]
+  water: MapWater[]
+  bridges: MapBridge[]
   patches: MapPatch[]
   /** Final positions of everything the points of interest expand into. */
   chests: Vec2[]

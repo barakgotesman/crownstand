@@ -2,7 +2,7 @@
  * Version of the map generator. The same seed, biome and version always give the same map, so
  * bump this whenever generation changes in a way that alters its output.
  */
-export const MAP_GENERATOR_VERSION = 1
+export const MAP_GENERATOR_VERSION = 2
 
 /** Tunable values for map generation. */
 export const MAP = {
@@ -31,7 +31,37 @@ export const MAP = {
 
   /** Walkable corridors from each spawn toward the middle, kept free of obstacles. */
   pathHalfWidth: 3,
-  pathStopShort: 7,
+  /** How far from the landmark's edge a corridor stops. */
+  pathStopShort: 4,
+
+  /** Water: how far apart the points of a river or moat are, and how wide the water runs. */
+  waterStep: 2.4,
+  waterMinWidth: 3.5,
+  waterMaxWidth: 4.5,
+  /** A river's distance from the middle, so it passes the landmark but not through it. */
+  riverOffsetMin: 8,
+  riverOffsetMax: 15,
+  riverMeander: 2.8,
+  /** A moat's radius around the landmark. */
+  moatMin: 11,
+  moatMax: 13,
+  moatWobble: 1,
+  /** Water keeps this far from a spawn's and a landmark's edge, and from a chest cluster's centre. */
+  waterSpawnClearance: 5,
+  waterLandmarkClearance: 3,
+  waterPoiClearance: 5,
+  /** The free band a bridge opens in the water, and how wide its deck is. */
+  bridgeWidth: 3.6,
+  bridgeGap: 2,
+  /** Closest two crossings of one water may be, so they are separate chokepoints. */
+  bridgeSpacing: 12,
+  /** Walls: piece spacing, how long a wall runs and how many pieces a pass leaves out. */
+  wallPieceSpacing: 2.2,
+  wallLength: 26,
+  wallPassPieces: 2,
+  wallClearance: 4,
+  /** Spacing of the circles that stand in for water when walking is tested. */
+  beadSpacing: 1,
 
   /** Obstacle clusters filled with Poisson-disk samples. */
   clusterCount: 9,
@@ -41,7 +71,7 @@ export const MAP = {
   obstacleSpacing: 3,
   /** Clearance kept around spawns, points of interest and the landmark. */
   spawnClearance: 7,
-  poiClearance: 5,
+  poiClearance: 6.5,
   landmarkClearance: 2,
 
   patchCount: 5,
@@ -61,8 +91,8 @@ export const MAP = {
   walkerRadius: 0.7,
   fairnessCoinRadius: 14,
   fairnessMinCoins: 4,
-  /** Largest difference between the nearest-chest distances of any two spawns. */
-  fairnessMaxChestGap: 16,
+  /** Largest difference between the walking distances from any two spawns to their nearest chest. */
+  fairnessMaxChestGap: 24,
   /** Tries before generation gives up and reports the last failure. */
   maxAttempts: 12,
 } as const
