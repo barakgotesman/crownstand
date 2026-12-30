@@ -1,6 +1,7 @@
-import { BoxGeometry } from 'three'
+import { BoxGeometry, Quaternion, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { ParticlePool, type ParticleSpec } from './particlePool'
+import { setBillboardFacing } from './billboard'
+import { ParticlePool, softEnvelope, spritePool, type ParticleSpec } from './particlePool'
 
 const still: ParticleSpec = {
   x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, gravity: 0, drag: 1, life: 1, size0: 1, size1: 1, color0: 0xff0000, color1: 0x0000ff, spin: 0,
@@ -110,5 +111,61 @@ describe('ParticlePool size scale', () => {
     expect((matrixOf(bold, 0)[0] ?? 0) / (matrixOf(plain, 0)[0] ?? 1)).toBeCloseTo(2, 3)
     plain.dispose()
     bold.dispose()
+  })
+})
+
+describe('soft sprite pools', () => {
+  const alphaOf = (pool: ParticlePool, i: number): number => (pool.mesh.geometry.getAttribute('instanceAlpha').array as Float32Array)[i] ?? -1
+
+  it('fades a soft particle in, then out, by alpha instead of shrinking it', () => {
+    const pool = spritePool('soft', { capacity: 4, additive: true })
+    pool.spawn({ ...still, life: 1, size0: 2, size1: 2 })
+    pool.update(0.01)
+    const born = alphaOf(pool, 0)
+    pool.update(0.29)
+    const mid = alphaOf(pool, 0)
+    pool.update(0.6)
+    const late = alphaOf(pool, 0)
+    expect(born).toBeLessThan(mid)
+    expect(late).toBeLessThan(mid)
+    expect(mid).toBeGreaterThan(0.4)
+    // The size holds: only the alpha changes.
+    expect(matrixOf(pool, 0)[0]).toBeCloseTo(2, 5)
+    pool.dispose()
+  })
+
+  it('keeps the peak alpha a particle was given', () => {
+    const pool = spritePool('soft', { capacity: 2 })
+    pool.spawn({ ...still, life: 1, alpha: 0.3 })
+    pool.update(0.3)
+    expect(alphaOf(pool, 0)).toBeLessThanOrEqual(0.3 + 1e-6)
+    expect(alphaOf(pool, 0)).toBeGreaterThan(0.1)
+    pool.dispose()
+  })
+
+  it('turns the quads to face the camera', () => {
+    const turned = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.9)
+    setBillboardFacing(turned)
+    const pool = spritePool('soft', { capacity: 2 })
+    pool.spawn({ ...still, spin: 0 })
+    pool.update(0.01)
+    // A quad's normal starts along +z; after facing the camera it points the way the camera's +z does.
+    const m = matrixOf(pool, 0)
+    const normal = new Vector3(m[8] ?? 0, m[9] ?? 0, m[10] ?? 0).normalize()
+    const expected = new Vector3(0, 0, 1).applyQuaternion(turned)
+    expect(normal.distanceTo(expected)).toBeLessThan(1e-4)
+    setBillboardFacing(new Quaternion())
+    pool.dispose()
+  })
+
+  it('has an envelope that is 0 at birth and death and brightest in between', () => {
+    expect(softEnvelope(0)).toBe(0)
+    expect(softEnvelope(1)).toBe(0)
+    expect(softEnvelope(0.2)).toBeGreaterThan(softEnvelope(0.9))
+  })
+
+  it('frees its texture along with the rest', () => {
+    const pool = spritePool('star', { capacity: 2 })
+    expect(() => pool.dispose()).not.toThrow()
   })
 })

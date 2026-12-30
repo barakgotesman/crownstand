@@ -1,4 +1,6 @@
-import { AdditiveBlending, Color, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry } from 'three'
+import { AdditiveBlending, Color, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type BufferGeometry, type Texture } from 'three'
+import { billboardFacing } from './billboard'
+import { glowTexture, type GlowKind } from './glowTexture'
 
 /** Everything one particle needs when it is born. Colors are hex numbers such as 0xffe08a. */
 export interface ParticleSpec {
@@ -24,6 +26,8 @@ export interface ParticleSpec {
   color1: number
   /** Turn around the vertical axis in radians per second. */
   spin: number
+  /** Most opaque it gets, from 0 to 1, for pools that fade by alpha (soft sprites). Default 1. */
+  alpha?: number
 }
 
 /** How a pool draws its particles. */
@@ -38,6 +42,31 @@ export interface ParticlePoolOptions {
   upright?: boolean
   /** Multiplies every particle's size, so a pool can be made bolder in one place. Default 1. */
   sizeScale?: number
+  /**
+   * Draws the particles as soft textured quads that fade by alpha (in and then out) instead of shrinking away,
+   * which is what makes sparks, fire and smoke look like light and haze rather than little solids.
+   */
+  map?: Texture
+  /** For soft sprites: turn every quad to face the camera (the default), instead of lying however the geometry is set. */
+  billboard?: boolean
+}
+
+const Z_AXIS = new Vector3(0, 0, 1)
+const roll = new Quaternion()
+
+/** How visible a soft particle is at a share `t` of its life: a quick fade in, then a long smooth fade out. */
+export function softEnvelope(t: number): number {
+  return Math.min(1, t * 9) * Math.pow(Math.max(0, 1 - t), 1.4)
+}
+
+/**
+ * Makes a pool of soft sprites: camera-facing quads wearing a generated glow texture, drawn additively so
+ * overlapping ones add up to a bright core, or with normal blending for smoke and dust.
+ * @param kind - Which glow shape to draw.
+ * @param options - Capacity and look; `additive` picks light over haze.
+ */
+export function spritePool(kind: GlowKind, options: Omit<ParticlePoolOptions, 'map'>): ParticlePool {
+  return new ParticlePool(new PlaneGeometry(1, 1), { ...options, map: glowTexture(kind) })
 }
 
 const matrix = new Matrix4()
@@ -61,6 +90,11 @@ export class ParticlePool {
   private readonly shrink: boolean
   private readonly upright: boolean
   private readonly sizeScale: number
+  private readonly billboard: boolean
+  private readonly soft: boolean
+  private readonly alphas: InstancedBufferAttribute | null
+  private readonly peak: Float32Array
+  private readonly map: Texture | null
   private alive = 0
 
   private readonly px: Float32Array
@@ -90,13 +124,39 @@ export class ParticlePool {
   constructor(geometry: BufferGeometry, options: ParticlePoolOptions) {
     const n = options.capacity
     this.capacity = n
-    this.shrink = options.shrink ?? true
+    this.soft = options.map !== undefined
+    this.map = options.map ?? null
+    // Soft sprites fade by alpha; solid shapes shrink away instead.
+    this.shrink = options.shrink ?? !this.soft
     this.upright = options.upright ?? false
+    this.billboard = (options.billboard ?? true) && this.soft && !this.upright
     this.sizeScale = options.sizeScale ?? 1
     this.geometry = geometry
-    this.material = new MeshBasicMaterial(
-      options.additive ? { transparent: true, depthWrite: false, blending: AdditiveBlending } : {},
-    )
+    this.peak = new Float32Array(n)
+    if (this.soft) {
+      this.alphas = new InstancedBufferAttribute(new Float32Array(n), 1)
+      geometry.setAttribute('instanceAlpha', this.alphas)
+      this.material = new MeshBasicMaterial({
+        map: this.map,
+        transparent: true,
+        depthWrite: false,
+        blending: options.additive ? AdditiveBlending : undefined,
+      })
+      // Read each particle's own alpha, which the instance attribute carries.
+      this.material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute float instanceAlpha;\nvarying float vInstanceAlpha;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInstanceAlpha = instanceAlpha;')
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vInstanceAlpha;')
+          .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vInstanceAlpha;')
+      }
+    } else {
+      this.alphas = null
+      this.material = new MeshBasicMaterial(
+        options.additive ? { transparent: true, depthWrite: false, blending: AdditiveBlending } : {},
+      )
+    }
     this.mesh = new InstancedMesh(geometry, this.material, n)
     this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(n * 3), 3)
     this.mesh.frustumCulled = false
@@ -119,7 +179,7 @@ export class ParticlePool {
     this.angle = new Float32Array(n)
     this.rgb0 = new Float32Array(n * 3)
     this.rgb1 = new Float32Array(n * 3)
-    this.fields = [this.px, this.py, this.pz, this.vx, this.vy, this.vz, this.gravity, this.drag, this.age, this.life, this.size0, this.size1, this.spin, this.angle]
+    this.fields = [this.px, this.py, this.pz, this.vx, this.vy, this.vz, this.gravity, this.drag, this.age, this.life, this.size0, this.size1, this.spin, this.angle, this.peak]
   }
 
   /** How many particles are alive right now. */
@@ -148,6 +208,7 @@ export class ParticlePool {
     this.size0[i] = spec.size0
     this.size1[i] = spec.size1
     this.spin[i] = spec.spin
+    this.peak[i] = spec.alpha ?? 1
     // Start each particle at a different angle, derived from where it starts, so they do not look stamped.
     this.angle[i] = (spec.x * 12.9898 + spec.z * 78.233) % (Math.PI * 2)
     color.setHex(spec.color0).toArray(this.rgb0, i * 3)
@@ -191,6 +252,7 @@ export class ParticlePool {
   dispose(): void {
     this.geometry.dispose()
     this.material.dispose()
+    this.map?.dispose()
     this.mesh.dispose()
   }
 
@@ -201,9 +263,11 @@ export class ParticlePool {
       const size0 = this.size0[i] ?? 1
       const size = (size0 + ((this.size1[i] ?? size0) - size0) * t) * (this.shrink ? 1 - t * t : 1) * this.sizeScale
       const angle = this.angle[i] ?? 0
-      turn.setFromEuler(euler.set(this.upright ? 0 : angle * 0.6, angle, 0))
+      if (this.billboard) turn.copy(billboardFacing()).multiply(roll.setFromAxisAngle(Z_AXIS, angle))
+      else turn.setFromEuler(euler.set(this.upright ? 0 : angle * 0.6, angle, 0))
       matrix.compose(position.set(this.px[i] ?? 0, this.py[i] ?? 0, this.pz[i] ?? 0), turn, scale.set(size, size, size))
       this.mesh.setMatrixAt(i, matrix)
+      this.alphas?.setX(i, (this.peak[i] ?? 1) * softEnvelope(t))
       const c = this.mesh.instanceColor
       if (c) {
         const o = i * 3
@@ -218,6 +282,7 @@ export class ParticlePool {
     this.mesh.count = this.alive
     this.mesh.instanceMatrix.needsUpdate = true
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true
+    if (this.alphas) this.alphas.needsUpdate = true
   }
 
   /** Swaps the last live particle into slot `i`, so removal is constant time and leaves no gaps. */
