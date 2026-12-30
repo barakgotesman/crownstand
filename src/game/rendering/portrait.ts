@@ -1,10 +1,11 @@
-import { AmbientLight, Color, DirectionalLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
+import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { BIOME_IDS, type BiomeId } from '../config/biomes'
 import { CLASS_IDS, type ClassId } from '../config/classes'
 import { createMatch } from '../engine/create'
 import { generateMap } from '../mapgen'
 import { BIOME_LOOK } from '@/styles/tokens'
 import { GroundRig } from './groundRig'
+import { moodFor } from './lighting'
 import { MapRig } from './mapRig'
 import { UnitRig } from './unitRig'
 
@@ -27,15 +28,27 @@ function makeRenderer(width: number, height: number): WebGLRenderer {
   renderer.setPixelRatio(1)
   renderer.setSize(width, height, false)
   renderer.setClearColor(0x000000, 0)
+  // The match tone maps with ACES (the react-three-fiber default); do the same so pictures match play.
+  renderer.toneMapping = ACESFilmicToneMapping
   return renderer
 }
 
-/** Key light with a soft fill, the same mood as the match. */
-function addLights(scene: Scene): void {
-  scene.add(new AmbientLight(0xffffff, 1.0))
-  const key = new DirectionalLight(0xffffff, 2.2)
+/**
+ * Lights a picture like the match: the sky and ground fill, the warm key light and the rim light of
+ * the opening golden hour, with the same exposure.
+ * @param scene - Scene to light.
+ * @param renderer - Renderer whose exposure is set to match.
+ * @param biome - Biome whose lighting to borrow.
+ */
+function addLights(scene: Scene, renderer: WebGLRenderer, biome: BiomeId = 'kingsmead'): void {
+  const mood = moodFor(biome, 0)
+  renderer.toneMappingExposure = mood.exposure
+  scene.add(new HemisphereLight(mood.hemiSky, mood.hemiGround, mood.hemiIntensity))
+  const key = new DirectionalLight(mood.key, mood.keyIntensity)
   key.position.set(4, 8, 6)
-  scene.add(key)
+  const rim = new DirectionalLight(mood.rim, mood.rimIntensity)
+  rim.position.set(-5, 4, -6)
+  scene.add(key, rim)
 }
 
 /** Frees the GPU memory behind a renderer right away, so menus leave nothing behind. */
@@ -57,7 +70,7 @@ export function renderUnitPortraits(): Record<PortraitKey, string> {
   const camera = new PerspectiveCamera(30, PORTRAIT.width / PORTRAIT.height, 0.1, 100)
   const rig = new UnitRig()
   const scene = new Scene()
-  addLights(scene)
+  addLights(scene, renderer)
   scene.add(rig.group)
 
   for (const classId of CLASS_IDS) {
@@ -108,7 +121,7 @@ export function renderBiomePreviews(): Record<BiomeId, string> {
     const rig = new MapRig(map)
     const scene = new Scene()
     scene.background = new Color(look.fog)
-    addLights(scene)
+    addLights(scene, renderer, biome)
     const ground = new GroundRig(map, 0.7)
     scene.add(ground.group, rig.group)
     renderer.render(scene, camera)
