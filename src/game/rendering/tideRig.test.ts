@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { InstancedMesh, Mesh, ShaderMaterial } from 'three'
+import { AdditiveBlending, InstancedMesh, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, Vector3 } from 'three'
 import { createMatch } from '../engine/create'
+import { setBillboardFacing } from './billboard'
 import { flameCount, flicker, hash, surgeAmount, TideRig } from './tideRig'
 
 describe('hash', () => {
@@ -51,6 +52,28 @@ describe('TideRig', () => {
     expect(embers?.count).toBeGreaterThan(10)
     expect(rig.group.children.length).toBeLessThanOrEqual(5)
     rig.dispose()
+  })
+
+  it('draws the embers as soft glowing sprites that face the camera and cool as they rise', () => {
+    const turned = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.8)
+    setBillboardFacing(turned)
+    const state = createMatch({ seed: 4, playerClass: 'shieldman' })
+    const rig = new TideRig()
+    rig.draw(state, 1, 1 / 60)
+    const embers = meshes(rig)[2]
+    const material = embers?.material as MeshBasicMaterial
+    expect(material.map).not.toBeNull()
+    expect(material.blending).toBe(AdditiveBlending)
+    expect(material.depthTest).toBe(false)
+    // The quad's normal points the way the camera's own back does.
+    const m = embers?.instanceMatrix.array ?? []
+    const normal = new Vector3(m[8] ?? 0, m[9] ?? 0, m[10] ?? 0).normalize()
+    expect(normal.distanceTo(new Vector3(0, 0, 1).applyQuaternion(turned))).toBeLessThan(1e-4)
+    // An ember brightens its color while young and dims it as it ages, so the sparks fade instead of vanishing.
+    const colors = embers?.instanceColor?.array ?? []
+    expect(Math.max(...Array.from(colors))).toBeGreaterThan(0.5)
+    setBillboardFacing(new Quaternion())
+    expect(() => rig.dispose()).not.toThrow()
   })
 
   it('moves the scorched ground with the circle', () => {

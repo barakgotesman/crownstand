@@ -1,19 +1,22 @@
 import {
+  AdditiveBlending,
   Color,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  OctahedronGeometry,
   PlaneGeometry,
   Quaternion,
   ShaderMaterial,
   Vector3,
   type BufferGeometry,
+  type Texture,
 } from 'three'
 import type { GameState } from '../engine/types'
 import { TIDE_LOOK } from '@/styles/tokens'
+import { billboardFacing } from './billboard'
+import { glowTexture } from './glowTexture'
 import { cone, merge } from './models/kit'
 
 /** Distance between flame tongues along the edge of the circle, in world units. */
@@ -187,6 +190,7 @@ export class TideRig {
   private readonly materials: (MeshBasicMaterial | ShaderMaterial)[] = []
   private readonly broad = this.flames(flameGeometry(1.2))
   private readonly thin = this.flames(flameGeometry(0.7))
+  private emberTexture: Texture | null = null
   private readonly embers = this.emberMesh()
   private readonly waste: Mesh
   private readonly ground: GroundUniforms = { uCenter: { value: [0, 0] }, uRadius: { value: 40 }, uTime: { value: 0 }, uSurge: { value: 0 } }
@@ -225,9 +229,12 @@ export class TideRig {
     return mesh
   }
 
+  /** Embers are soft glowing sparks that always face the camera, so they read as fire, not as little gems. */
   private emberMesh(): InstancedMesh {
-    const geometry = new OctahedronGeometry(1, 0)
-    const material = new MeshBasicMaterial({ fog: false })
+    const geometry = new PlaneGeometry(1, 1)
+    const texture = glowTexture('soft')
+    this.emberTexture = texture
+    const material = new MeshBasicMaterial({ map: texture, fog: false, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending })
     this.geometries.push(geometry)
     this.materials.push(material)
     const mesh = new InstancedMesh(geometry, material, MAX_EMBERS)
@@ -299,13 +306,15 @@ export class TideRig {
       const reach = radius + (hash(i, 9) - 0.3) * 2.6
       const sway = Math.sin(time * 1.3 + hash(i, 10) * 6) * 0.5 * age
       const size = 0.17 * Math.pow(1 - age, 0.7) * (0.7 + hash(i, 11))
+      // A soft spark is bigger than the little gem it replaces, and it cools and dims as it rises.
+      const glow = size * 5
       matrix.compose(
         position.set(cx + Math.cos(angle) * reach + sway, 0.6 + age * (5 + 3 * hash(i, 12)), cz + Math.sin(angle) * reach - sway),
-        tilt.identity(),
-        scale.set(size, size * 1.6, size),
+        billboardFacing(),
+        scale.set(glow, glow, 1),
       )
       this.embers.setMatrixAt(i, matrix)
-      this.embers.setColorAt(i, tint.copy(cool).lerp(hot, age))
+      this.embers.setColorAt(i, tint.copy(cool).lerp(hot, age).multiplyScalar(1.5 * Math.pow(1 - age, 0.8)))
     }
     this.commit(this.embers, total)
   }
@@ -323,5 +332,6 @@ export class TideRig {
     this.broad.dispose()
     this.thin.dispose()
     this.embers.dispose()
+    this.emberTexture?.dispose()
   }
 }
