@@ -117,7 +117,7 @@ export class MapRig {
   private addWater(map: GameMap): void {
     const look = WATER_LOOK[map.biome]
     for (const water of map.water) {
-      const geometry = buildWaterRibbon(water, look.surface, look.shore)
+      const geometry = buildWaterRibbon(water, look)
       this.geometries.push(geometry)
       const mesh = new Mesh(geometry, this.material)
       mesh.frustumCulled = false

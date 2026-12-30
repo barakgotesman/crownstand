@@ -135,12 +135,16 @@ export const BIOME_LOOK = {
 } as const
 
 
-/** Water and shore colors of each biome: a bright river, a murky canal, frozen ice and a moat of fire. */
+/**
+ * Water of each biome, painted in bands: `deep` in the middle, `surface` and `shallow` toward the
+ * banks, `foam` at the edge and `glint` in short flowing dashes; `shore` is the bank around it.
+ * A bright river, a murky canal, frozen ice (with cracks as its glints) and a moat of fire.
+ */
 export const WATER_LOOK = {
-  kingsmead: { surface: '#4f9fcf', shore: '#8d7b52' },
-  drownedAbbey: { surface: '#3f6f68', shore: '#4d5646' },
-  wyrmpass: { surface: '#bfe9f5', shore: '#8c8f8c' },
-  ashenKeep: { surface: '#ffb12e', shore: '#2c2522' },
+  kingsmead: { surface: '#4f9fcf', shallow: '#7cc4e4', deep: '#2f7fb5', foam: '#f2fbff', glint: '#d8f2ff', shore: '#8d7b52' },
+  drownedAbbey: { surface: '#3f6f68', shallow: '#5d948a', deep: '#2a504d', foam: '#b8d4c8', glint: '#8fc4b4', shore: '#4d5646' },
+  wyrmpass: { surface: '#bfe9f5', shallow: '#e6f8fd', deep: '#8fcfe6', foam: '#ffffff', glint: '#79b4d0', shore: '#8c8f8c' },
+  ashenKeep: { surface: '#ffb12e', shallow: '#ffd24a', deep: '#e8561c', foam: '#3a1d12', glint: '#fff1a8', shore: '#2c2522' },
 } as const
 
 

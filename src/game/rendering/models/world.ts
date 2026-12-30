@@ -2,6 +2,7 @@ import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import type { BiomeId, BridgeKind, LandmarkKind, ObstacleKind } from '../../config/biomes'
 import type { MapWater } from '../../mapgen/types'
 import { MODEL_COLORS as C, SCENERY_COLORS } from '@/styles/tokens'
+import { hash } from '../noise'
 import { ball, box, cone, cyl, gem, merge } from './kit'
 
 /** Every color the world models use: the shared model colors plus the scenery colors. */
@@ -340,58 +341,88 @@ export function buildFeature(biome: BiomeId): BufferGeometry {
   }
 }
 
-const surfaceColor = new Color()
+const bandColor = new Color()
+
+/** The colors a river or moat is painted with. */
+export interface WaterColors {
+  surface: string
+  shallow: string
+  deep: string
+  foam: string
+  glint: string
+  shore: string
+}
 
 /**
- * Lays a flat ribbon along a river or moat: a wide, dark shore under a narrower surface. Corners
- * are joined by averaging the directions on either side, so a bend leaves no gap or overlap.
- * It is a single geometry with vertex colors, drawn in one call.
+ * Lays a ribbon along a river or moat, painted in bands: a dark bank, a pale foam rim, shallow water
+ * toward the edges, the surface, a deeper middle and short bright dashes that read as flow (or as
+ * cracks in ice and sparks on lava). Corners are joined by averaging the directions on either side,
+ * so a bend leaves no gap or overlap. It is a single flat-shaded geometry with vertex colors, drawn
+ * in one call.
  * @param water - The river or moat.
- * @param surface - Color of the water.
- * @param shore - Color of the bank around it.
+ * @param look - Band colors for the biome.
  */
-export function buildWaterRibbon(water: MapWater, surface: string, shore: string): BufferGeometry {
+export function buildWaterRibbon(water: MapWater, look: WaterColors): BufferGeometry {
   const points = water.points
   const count = points.length
   const positions: number[] = []
   const colors: number[] = []
   const normals: number[] = []
+  const half = water.width / 2
+  const last = water.closed ? count : count - 1
 
-  const edge = (i: number, half: number): [number, number, number, number] => {
+  /** The point on the centre line at index i, with the unit sideways direction there. */
+  const frame = (index: number): { x: number; z: number; nx: number; nz: number } => {
+    const i = ((index % count) + count) % count
     const prev = points[water.closed ? (i + count - 1) % count : Math.max(0, i - 1)]
     const next = points[water.closed ? (i + 1) % count : Math.min(count - 1, i + 1)]
     const here = points[i]
-    if (!prev || !next || !here) return [0, 0, 0, 0]
+    if (!prev || !next || !here) return { x: 0, z: 0, nx: 0, nz: 1 }
     const tx = next.x - prev.x
     const tz = next.z - prev.z
     const length = Math.hypot(tx, tz) || 1
-    return [here.x - (tz / length) * half, here.z + (tx / length) * half, here.x + (tz / length) * half, here.z - (tx / length) * half]
+    return { x: here.x, z: here.z, nx: -tz / length, nz: tx / length }
   }
 
-  const ribbon = (half: number, y: number, color: string): void => {
-    surfaceColor.set(color)
-    const last = water.closed ? count : count - 1
-    for (let i = 0; i < last; i++) {
-      const [ax, az, bx, bz] = edge(i, half)
-      const [cx, cz, dx, dz] = edge((i + 1) % count, half)
-      // Two triangles per segment, wound so they face up.
-      for (const tri of [[ax, az, bx, bz, cx, cz], [bx, bz, dx, dz, cx, cz]] as const) {
-        const [x0, z0, x1, z1, x2, z2] = tri
-        const up = (z1 - z0) * (x2 - x0) - (x1 - x0) * (z2 - z0) > 0
-        const order = up ? [0, 1, 2] : [0, 2, 1]
-        const corners = [[x0, z0], [x1, z1], [x2, z2]] as const
-        for (const k of order) {
-          const corner = corners[k] as readonly [number, number]
-          positions.push(corner[0], y, corner[1])
-          normals.push(0, 1, 0)
-          colors.push(surfaceColor.r, surfaceColor.g, surfaceColor.b)
-        }
-      }
+  /** Adds a triangle turned to face up. */
+  const triangle = (a: [number, number], b: [number, number], c: [number, number], y: number): void => {
+    const up = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0
+    const order = up ? [a, b, c] : [a, c, b]
+    for (const corner of order) {
+      positions.push(corner[0], y, corner[1])
+      normals.push(0, 1, 0)
+      colors.push(bandColor.r, bandColor.g, bandColor.b)
     }
   }
 
-  ribbon(water.width / 2 + 0.9, 0.03, shore)
-  ribbon(water.width / 2, 0.06, surface)
+  /** Paints a band between two sideways distances along the whole ribbon, or only some segments of it. */
+  const band = (from: number, to: number, y: number, color: string, keep?: (segment: number) => boolean): void => {
+    bandColor.set(color)
+    for (let i = 0; i < last; i++) {
+      if (keep && !keep(i)) continue
+      const a = frame(i)
+      const b = frame(i + 1)
+      const a0: [number, number] = [a.x + a.nx * from, a.z + a.nz * from]
+      const a1: [number, number] = [a.x + a.nx * to, a.z + a.nz * to]
+      const b0: [number, number] = [b.x + b.nx * from, b.z + b.nz * from]
+      const b1: [number, number] = [b.x + b.nx * to, b.z + b.nz * to]
+      triangle(a0, a1, b0, y)
+      triangle(a1, b1, b0, y)
+    }
+  }
+
+  const seed = Math.round((points[0]?.x ?? 0) * 7 + (points[0]?.z ?? 0) * 13)
+  band(-(half + 0.9), half + 0.9, 0.03, look.shore)
+  band(-(half + 0.3), half + 0.3, 0.045, look.foam)
+  band(-(half - 0.05), half - 0.05, 0.06, look.shallow)
+  band(-half * 0.72, half * 0.72, 0.075, look.surface)
+  band(-half * 0.38, half * 0.38, 0.09, look.deep)
+  // Short dashes drifting along the flow, each at its own sideways spot.
+  for (let pass = 0; pass < 2; pass++) {
+    const offset = (hash(pass, seed, 3) - 0.5) * half * 0.8
+    band(offset - 0.14, offset + 0.14, 0.105, look.glint, (i) => hash(i, pass + 1, seed) < 0.32)
+  }
+
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3))
@@ -404,28 +435,35 @@ export const BRIDGE_MODEL_LENGTH = 6
 
 const BRIDGES: Record<BridgeKind, () => BufferGeometry[]> = {
   plank: () => [
-    box(3.4, 0.2, 6, C.wood, { at: [0, 0.3, 0] }),
-    ...[-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((z) => box(3.5, 0.05, 0.1, C.woodDark, { at: [0, 0.42, z] })),
-    ...[-1.7, 1.7].flatMap((x) => [-2.6, 2.6].map((z) => cyl(0.12, 0.14, 0.9, 5, C.woodDark, { at: [x, 0.75, z] }))),
-    box(0.1, 0.1, 5.4, C.wood, { at: [-1.7, 1.1, 0] }),
-    box(0.1, 0.1, 5.4, C.wood, { at: [1.7, 1.1, 0] }),
+    box(3.4, 0.2, 6, S.wood, { at: [0, 0.3, 0] }),
+    ...[-2.2, -0.7, 0.7, 2.2].map((z) => box(3.5, 0.05, 0.1, S.woodDark, { at: [0, 0.42, z] })),
+    ...[-1.5, 1.5].map((x) => box(0.2, 0.35, 6, S.woodDark, { at: [x, 0.14, 0] })),
+    ...[-1.7, 1.7].flatMap((x) => [-2.6, 2.6].flatMap((z) => [cyl(0.12, 0.14, 0.9, 4, S.woodDark, { at: [x, 0.75, z] }), bead(0.16, S.wood, [x, 1.25, z])])),
+    ...[-1.7, 1.7].flatMap((x) => [box(0.06, 0.06, 5.2, S.leather, { at: [x, 1.0, 0] }), box(0.06, 0.06, 5.2, S.leather, { at: [x, 0.65, 0] })]),
+    bead(0.15, S.lanternGlow, [-1.7, 1.55, 2.6]),
+    bead(0.15, S.lanternGlow, [1.7, 1.55, -2.6]),
   ],
   stone: () => [
-    box(3.6, 0.45, 6.2, C.stone, { at: [0, 0.25, 0] }),
-    box(0.35, 0.55, 6.2, C.stoneDark, { at: [-1.6, 0.75, 0] }),
-    box(0.35, 0.55, 6.2, C.stoneDark, { at: [1.6, 0.75, 0] }),
-    gem(0.3, C.moss, { at: [-1.6, 1.15, 2.2] }),
-    gem(0.25, C.moss, { at: [1.6, 1.1, -1.8] }),
+    box(3.6, 0.45, 6.2, S.stone, { at: [0, 0.25, 0] }),
+    box(3.0, 0.25, 5.6, S.stoneDark, { at: [0, -0.05, 0] }),
+    ...[-1.6, 1.6].flatMap((x) => [box(0.35, 0.55, 6.2, S.stoneDark, { at: [x, 0.75, 0] }), box(0.46, 0.12, 6.3, S.stone, { at: [x, 1.08, 0] })]),
+    ...[-1.6, 1.6].flatMap((x) => [-2.9, 2.9].map((z) => box(0.5, 1.1, 0.5, S.stoneDark, { at: [x, 0.8, z] }))),
+    bead(0.16, S.lanternGlow, [-1.6, 1.5, 2.9]),
+    bead(0.16, S.lanternGlow, [1.6, 1.5, -2.9]),
+    gem(0.3, S.moss, { at: [-1.6, 1.25, 1.4] }),
+    gem(0.25, S.moss, { at: [1.6, 1.2, -1.2] }),
   ],
   ice: () => [
-    box(3.4, 0.3, 6, C.ice, { at: [0, 0.3, 0] }),
-    box(3.0, 0.12, 5.6, C.snow, { at: [0, 0.5, 0] }),
-    ...[-1.5, 1.5].flatMap((x) => [-2.2, 0, 2.2].map((z) => cone(0.22, 0.7, 5, C.iceDeep, { at: [x, -0.05, z], rot: [Math.PI, 0, 0] }))),
+    box(3.4, 0.3, 6, S.ice, { at: [0, 0.3, 0] }),
+    box(3.0, 0.12, 5.6, S.snow, { at: [0, 0.5, 0] }),
+    ...[-1.5, 1.5].flatMap((x) => [-2.2, 0, 2.2].map((z) => cone(0.22, 0.7, 5, S.iceDeep, { at: [x, -0.05, z], rot: [Math.PI, 0, 0] }))),
+    ...[-1.65, 1.65].flatMap((x) => [-2.4, -0.8, 0.8, 2.4].map((z) => cone(0.14, 0.7, 5, S.frost, { at: [x, 0.85, z] }))),
   ],
   causeway: () => [
-    box(3.6, 0.45, 6.2, C.char, { at: [0, 0.25, 0] }),
-    box(3.0, 0.1, 5.8, C.ash, { at: [0, 0.5, 0] }),
-    ...[-1.7, 1.7].flatMap((x) => [-2.4, -0.8, 0.8, 2.4].map((z) => gem(0.16, C.ember, { at: [x, 0.55, z] }))),
+    box(3.6, 0.45, 6.2, S.char, { at: [0, 0.25, 0] }),
+    box(3.0, 0.1, 5.8, S.ash, { at: [0, 0.5, 0] }),
+    ...[-1.7, 1.7].flatMap((x) => [-2.4, 2.4].flatMap((z) => [box(0.4, 0.9, 0.4, S.stoneDark, { at: [x, 0.8, z] }), cyl(0.3, 0.2, 0.25, 6, S.ironDark, { at: [x, 1.35, z] }), cone(0.22, 0.6, 5, S.ember, { at: [x, 1.7, z] })])),
+    ...[-1.7, 1.7].map((x) => gem(0.12, S.crack, { at: [x, 0.58, 0] })),
   ],
 }
 

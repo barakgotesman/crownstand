@@ -3,7 +3,8 @@ import { InstancedMesh, Mesh } from 'three'
 import { BIOME_IDS, BIOMES, type ObstacleKind } from '@/game/config/biomes'
 import { generateMap } from '@/game/mapgen'
 import { triangleCount } from '@/game/rendering/models/kit'
-import { buildCover, buildFeature, buildLandmark, buildObstacle } from '@/game/rendering/models/world'
+import { buildBridge, buildCover, buildFeature, buildLandmark, buildObstacle, buildWaterRibbon } from '@/game/rendering/models/world'
+import { WATER_LOOK } from '@/styles/tokens'
 import { MapRig } from '@/game/rendering/mapRig'
 
 /** Budget for one prop; landmarks are single large pieces and get more room. */
@@ -52,5 +53,29 @@ describe.each(BIOME_IDS)('MapRig in %s', (biome) => {
 
   it('frees its resources', () => {
     expect(() => rig.dispose()).not.toThrow()
+  })
+})
+
+describe('water and bridges', () => {
+  const bridgeKinds = ['plank', 'stone', 'ice', 'causeway'] as const
+
+  it.each(bridgeKinds)('keeps the %s bridge inside the prop budget', (kind) => {
+    expect(triangleCount(buildBridge(kind))).toBeLessThanOrEqual(PROP_TRIANGLES)
+  })
+
+  it.each(BIOME_IDS)('paints the water of %s in bands, the same way every time', (biome) => {
+    const map = generateMap(17, biome)
+    const water = map.water[0]
+    if (!water) throw new Error('no water in this map')
+    const a = buildWaterRibbon(water, WATER_LOOK[biome])
+    const b = buildWaterRibbon(water, WATER_LOOK[biome])
+    expect(Array.from(a.getAttribute('color').array)).toEqual(Array.from(b.getAttribute('color').array))
+    // Bank, foam, shallows, surface, deep middle and glints: far more than the old two-layer ribbon (about 4).
+    const perSegment = triangleCount(a) / water.points.length
+    expect(perSegment).toBeGreaterThan(9)
+    const distinctColors = new Set(Array.from(a.getAttribute('color').array).map((v) => v.toFixed(3)))
+    expect(distinctColors.size).toBeGreaterThan(10)
+    a.dispose()
+    b.dispose()
   })
 })
