@@ -6,14 +6,16 @@ interface HudProps {
   snapshot: HudSnapshot | null
   controller: MatchController
   onLeave: () => void
+  /** Opens the pause menu. */
+  onPause: () => void
 }
 
 /**
  * Match HUD. Reads a small snapshot a few times per second; it never touches per-frame data.
  * Sits at the screen edges so the warband stays visible.
- * @param props - Latest snapshot, the match (for March) and the leave handler.
+ * @param props - Latest snapshot, the match (for March) and the pause and leave handlers.
  */
-export function Hud({ snapshot, controller, onLeave }: HudProps) {
+export function Hud({ snapshot, controller, onLeave, onPause }: HudProps) {
   if (!snapshot) return null
   const canAfford = snapshot.coin >= snapshot.chestPrice
   const tideText =
@@ -42,12 +44,21 @@ export function Hud({ snapshot, controller, onLeave }: HudProps) {
             {t('hud.nextChest')}: {snapshot.chestPrice}
           </div>
         </div>
-        <button
-          className="pointer-events-auto min-h-12 min-w-12 rounded-chip border-2 border-line bg-panel/90 px-3 font-heading font-bold"
-          onClick={onLeave}
-        >
-          {t('hud.leave')}
-        </button>
+        <div className="flex gap-2">
+          <button
+            className="pointer-events-auto min-h-12 min-w-12 rounded-chip border-2 border-line bg-panel/90 px-3 font-heading font-bold"
+            onClick={onPause}
+            aria-label={t('hud.pause')}
+          >
+            <span aria-hidden>II</span>
+          </button>
+          <button
+            className="pointer-events-auto min-h-12 min-w-12 rounded-chip border-2 border-line bg-panel/90 px-3 font-heading font-bold"
+            onClick={onLeave}
+          >
+            {t('hud.leave')}
+          </button>
+        </div>
       </div>
 
       {snapshot.burning && (

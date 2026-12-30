@@ -8,6 +8,7 @@ import { Arena } from './Arena'
 import { Hud } from './Hud'
 import { Intro } from './Intro'
 import { MatchController } from './matchController'
+import { PauseScreen } from './PauseScreen'
 import { dprRange } from '@/features/settings/settingsLogic'
 import { useSettingsStore } from '@/features/settings/settingsStore'
 import { SteeringPad } from './SteeringPad'
@@ -23,8 +24,8 @@ function newSeed(): number {
   return Date.now() % 1_000_000
 }
 
-/** Match screen: the 3D arena, the steering pad, the HUD and popups for the player's upgrades. */
-export function MatchScreen() {
+/** One match: the 3D arena, the steering pad, the HUD, the pause menu and popups for the player's upgrades. */
+function Match({ onRestart }: { onRestart: () => void }) {
   const go = useScreenStore((s) => s.go)
   const { playerClass, biome, seed, setSeed, setResult } = useSessionStore.getState()
   const [controller] = useState(() => new MatchController(seed ?? newSeed(), playerClass, biome))
@@ -33,12 +34,18 @@ export function MatchScreen() {
   const portraitPhone = usePortraitPhone()
   const graphics = useSettingsStore((s) => s.settings.graphics)
   const { toasts, onEvents } = useToasts(controller)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   // The match begins with the camera flying in and a short countdown.
   useEffect(() => {
     controller.beginIntro(reducedMotion)
   }, [controller, reducedMotion])
+
+  // The match waits while the pause menu is open.
+  useEffect(() => {
+    controller.setPaused('menu', menuOpen)
+  }, [controller, menuOpen])
 
   // The match waits while the player is asked to turn the phone sideways.
   useEffect(() => {
@@ -73,9 +80,21 @@ export function MatchScreen() {
         <Arena controller={controller} onEvents={onEvents} />
       </Canvas>
       <SteeringPad controller={controller} />
-      <Hud snapshot={snapshot} controller={controller} onLeave={leave} />
+      <Hud snapshot={snapshot} controller={controller} onLeave={leave} onPause={() => setMenuOpen(true)} />
       <Toasts toasts={toasts} />
       <Intro controller={controller} reducedMotion={reducedMotion} />
+      {menuOpen && (
+        <PauseScreen onResume={() => setMenuOpen(false)} onRestart={onRestart} onLeave={leave} reducedMotion={reducedMotion} />
+      )}
     </main>
   )
+}
+
+/**
+ * Match screen. Each round is a fresh match: Restart in the pause menu starts the next round with the
+ * same leader and battlefield choices.
+ */
+export function MatchScreen() {
+  const [round, setRound] = useState(0)
+  return <Match key={round} onRestart={() => setRound((r) => r + 1)} />
 }

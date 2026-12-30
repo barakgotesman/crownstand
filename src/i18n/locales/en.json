@@ -112,5 +112,10 @@
   "stats.wins": "Crowns claimed",
   "stats.best": "Best placement",
   "stats.longest": "Longest night survived",
-  "intro.skip": "Tap to skip"
+  "intro.skip": "Tap to skip",
+  "hud.pause": "Pause",
+  "pause.title": "Paused",
+  "pause.resume": "Resume",
+  "pause.restart": "Restart",
+  "pause.leave": "Leave the battle"
 }
