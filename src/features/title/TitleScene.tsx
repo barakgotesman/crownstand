@@ -2,6 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import type { BiomeId } from '@/game/config/biomes'
 import { generateMap, pickBiome } from '@/game/mapgen'
+import { moodFor } from '@/game/rendering/lighting'
 import { GroundRig } from '@/game/rendering/groundRig'
 import { MapRig } from '@/game/rendering/mapRig'
 import { BIOME_LOOK } from '@/styles/tokens'
@@ -30,7 +31,10 @@ function Battlefield({ biome, seed }: SceneProps) {
     [rig, ground],
   )
 
-  useFrame(({ camera, clock }) => {
+  const mood = moodFor(biome, 0)
+
+  useFrame(({ camera, clock, gl }) => {
+    gl.toneMappingExposure = mood.exposure
     const angle = (clock.elapsedTime / LAP_SECONDS) * Math.PI * 2
     camera.position.set(Math.sin(angle) * CAMERA_RADIUS, CAMERA_HEIGHT + Math.sin(angle * 2) * 1.5, Math.cos(angle) * CAMERA_RADIUS)
     camera.lookAt(0, 2.5, 0)
@@ -40,8 +44,9 @@ function Battlefield({ biome, seed }: SceneProps) {
     <>
       <color attach="background" args={[look.fog]} />
       <fog attach="fog" args={[look.fog, 35, 85]} />
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[20, 40, 10]} intensity={1.6} />
+      <hemisphereLight args={[mood.hemiSky, mood.hemiGround, mood.hemiIntensity]} />
+      <directionalLight color={mood.key} position={[...mood.keyPosition]} intensity={mood.keyIntensity} />
+      <directionalLight color={mood.rim} position={[...mood.rimPosition]} intensity={mood.rimIntensity} />
       <primitive object={ground.group} />
       <primitive object={rig.group} />
     </>

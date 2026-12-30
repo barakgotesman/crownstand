@@ -65,6 +65,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const shadows = useMemo(() => new ShadowRig(controller.state.map), [controller])
   const hemiRef = useRef<HemisphereLight>(null)
   const keyRef = useRef<DirectionalLight>(null)
+  const rimRef = useRef<DirectionalLight>(null)
   /** Tide progress when the mood was last applied; -1 means not yet, so the first frame sets it. */
   const moodProgress = useRef(-1)
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
@@ -110,7 +111,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     [units, props, effects, dust, world, ground, rings, tide, bars, sky, shadows],
   )
 
-  useFrame(({ camera: view, scene }, delta) => {
+  useFrame(({ camera: view, scene, gl }, delta) => {
     controller.tickIntro(delta)
     const events = controller.advance(delta)
     onEvents?.(events)
@@ -144,6 +145,11 @@ export function Arena({ controller, onEvents }: ArenaProps) {
         keyRef.current.intensity = mood.keyIntensity
         keyRef.current.position.set(...mood.keyPosition)
       }
+      if (rimRef.current) {
+        rimRef.current.color.set(mood.rim)
+        rimRef.current.intensity = mood.rimIntensity
+      }
+      gl.toneMappingExposure = mood.exposure
       const fog = scene.fog as Fog | null
       if (fog) {
         fog.color.set(mood.fog)
@@ -190,6 +196,8 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       {/* One warm key light and a soft sky-and-ground fill; both change with the Tide (see lighting.ts). */}
       <hemisphereLight ref={hemiRef} args={[mood.hemiSky, mood.hemiGround, mood.hemiIntensity]} />
       <directionalLight ref={keyRef} color={mood.key} position={[...mood.keyPosition]} intensity={mood.keyIntensity} />
+      {/* A colored rim light from behind outlines every form against the ground, so figures pop. */}
+      <directionalLight ref={rimRef} color={mood.rim} position={[...mood.rimPosition]} intensity={mood.rimIntensity} />
       <primitive object={sky.group} />
 
       {/* Ground: a faceted, painted diorama standing on a war table. */}

@@ -51,3 +51,28 @@ describe.each(BIOME_IDS)('moodFor %s', (biome) => {
     }
   })
 })
+
+describe.each(BIOME_IDS)('tone and rim light in %s', (biome) => {
+  it('has a rim light and an exposure that stay sensible from calm to the last circle', () => {
+    for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
+      const mood = moodFor(biome, progress)
+      expect(mood.exposure).toBeGreaterThan(0.7)
+      expect(mood.exposure).toBeLessThan(1.5)
+      expect(mood.rimIntensity).toBeGreaterThan(0)
+      expect(mood.rim).toMatch(/^#[0-9a-f]{6}$/)
+      // The rim light stands behind the scene, opposite the key light, so it outlines forms.
+      expect(Math.sign(mood.rimPosition[0])).toBe(-Math.sign(mood.keyPosition[0]))
+      expect(Math.sign(mood.rimPosition[2])).toBe(-Math.sign(mood.keyPosition[2]))
+    }
+  })
+})
+
+describe('Wyrmpass keeps its mid-tones', () => {
+  it('is exposed and lit lower than the other biomes so snow does not blow out to white', () => {
+    const wyrmpass = moodFor('wyrmpass', 0)
+    for (const other of ['kingsmead', 'drownedAbbey', 'ashenKeep'] as const) {
+      expect(wyrmpass.exposure).toBeLessThan(moodFor(other, 0).exposure)
+    }
+    expect(wyrmpass.hemiIntensity * 1.0 + wyrmpass.keyIntensity).toBeLessThan(3)
+  })
+})
