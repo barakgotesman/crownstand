@@ -80,3 +80,13 @@ describe('MatchController intro', () => {
     expect(match.isPaused).toBe(true)
   })
 })
+
+describe('MatchController hint progress', () => {
+  it('starts with nothing done and notices the player walking', () => {
+    const match = make()
+    expect(match.hintProgress).toEqual({ moved: false, fought: false, openedChest: false })
+    match.steer(1, 0)
+    for (let i = 0; i < 60; i++) match.advance(MATCH.dt)
+    expect(match.hintProgress.moved).toBe(true)
+  })
+})

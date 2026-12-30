@@ -6,6 +6,7 @@ import { usePortraitPhone } from '@/app/usePortraitPhone'
 import type { HudSnapshot } from '@/game/engine/snapshot'
 import { Arena } from './Arena'
 import { EdgeArrows, EdgeArrowsLayer } from './EdgeArrows'
+import { Hints } from './Hints'
 import { Hud } from './Hud'
 import { Intro } from './Intro'
 import { MatchController } from './matchController'
@@ -85,6 +86,7 @@ function Match({ onRestart }: { onRestart: () => void }) {
       <SteeringPad controller={controller} />
       <Hud snapshot={snapshot} controller={controller} onLeave={leave} onPause={() => setMenuOpen(true)} />
       <Toasts toasts={toasts} />
+      <Hints controller={controller} reducedMotion={reducedMotion} />
       <Intro controller={controller} reducedMotion={reducedMotion} />
       {menuOpen && (
         <PauseScreen onResume={() => setMenuOpen(false)} onRestart={onRestart} onLeave={leave} reducedMotion={reducedMotion} />

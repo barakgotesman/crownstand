@@ -6,6 +6,7 @@ import { createMatch } from '@/game/engine/create'
 import { hudSnapshot, type HudSnapshot } from '@/game/engine/snapshot'
 import { drainEvents, stepMatch } from '@/game/engine/step'
 import type { Command, GameEvent, GameState } from '@/game/engine/types'
+import { newProgress, noteEvents, noteMovement } from './hintProgress'
 import { introLength, introStage, type IntroStage } from './introTimeline'
 
 /** The player's steering, written by the input layer and read each simulation step. */
@@ -51,6 +52,10 @@ export class MatchController {
   private introElapsed: number | null = null
   private introReduced = false
 
+  /** What the player has done so far, for the first-match hints. */
+  readonly hintProgress = newProgress()
+  private readonly hintStart: { x: number; z: number }
+
   private readonly bots: Bots
   private accumulator = 0
 
@@ -62,6 +67,8 @@ export class MatchController {
   constructor(seed: number, playerClass: ClassId, biome: BiomeId | null) {
     this.state = createMatch({ seed, playerClass, biome })
     this.bots = createBots(seed)
+    const leader = this.state.warbands[PLAYER_ID]?.leader ?? { x: 0, z: 0 }
+    this.hintStart = { ...leader }
   }
 
   /**
@@ -123,6 +130,9 @@ export class MatchController {
       this.accumulator -= MATCH.dt
     }
     this.alpha = this.accumulator / MATCH.dt
+    noteEvents(this.hintProgress, events, PLAYER_ID)
+    const leader = this.state.warbands[PLAYER_ID]?.leader
+    if (leader) noteMovement(this.hintProgress, this.hintStart, leader)
     return events
   }
 

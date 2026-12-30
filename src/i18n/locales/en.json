@@ -118,5 +118,8 @@
   "pause.title": "Paused",
   "pause.resume": "Resume",
   "pause.restart": "Restart",
-  "pause.leave": "Leave the battle"
+  "pause.leave": "Leave the battle",
+  "hint.move": "Touch and drag to move",
+  "hint.fight": "Stand still to fight",
+  "hint.chest": "Walk to a chest with enough coin"
 }
