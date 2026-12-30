@@ -15,6 +15,7 @@ import { dprRange } from '@/features/settings/settingsLogic'
 import { useReducedMotion, useSettingsStore } from '@/features/settings/settingsStore'
 import { SteeringPad } from './SteeringPad'
 import { Toasts, useToasts } from './Toasts'
+import { useMatchFeedback } from './useMatchFeedback'
 
 /** How often the HUD refreshes, in milliseconds. */
 const HUD_INTERVAL = 250
@@ -36,6 +37,8 @@ function Match({ onRestart }: { onRestart: () => void }) {
   const portraitPhone = usePortraitPhone()
   const graphics = useSettingsStore((s) => s.settings.graphics)
   const { toasts, onEvents } = useToasts(controller)
+  // Sound and touch for every event; the popups get the same events after it.
+  const feedback = useMatchFeedback(controller, onEvents)
   const [menuOpen, setMenuOpen] = useState(false)
   const reducedMotion = useReducedMotion()
 
@@ -79,7 +82,7 @@ function Match({ onRestart }: { onRestart: () => void }) {
   return (
     <main className="relative h-full w-full overflow-hidden">
       <Canvas dpr={dprRange(graphics)} camera={{ fov: 45, near: 0.5, far: 200 }}>
-        <Arena controller={controller} onEvents={onEvents} />
+        <Arena controller={controller} onEvents={feedback} />
         <EdgeArrows controller={controller} />
       </Canvas>
       <EdgeArrowsLayer />
