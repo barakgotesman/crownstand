@@ -36,6 +36,8 @@ export interface ParticlePoolOptions {
   shrink?: boolean
   /** Only turn around the vertical axis instead of tumbling, so flat shapes such as rings stay flat. Default false. */
   upright?: boolean
+  /** Multiplies every particle's size, so a pool can be made bolder in one place. Default 1. */
+  sizeScale?: number
 }
 
 const matrix = new Matrix4()
@@ -58,6 +60,7 @@ export class ParticlePool {
   private readonly capacity: number
   private readonly shrink: boolean
   private readonly upright: boolean
+  private readonly sizeScale: number
   private alive = 0
 
   private readonly px: Float32Array
@@ -89,6 +92,7 @@ export class ParticlePool {
     this.capacity = n
     this.shrink = options.shrink ?? true
     this.upright = options.upright ?? false
+    this.sizeScale = options.sizeScale ?? 1
     this.geometry = geometry
     this.material = new MeshBasicMaterial(
       options.additive ? { transparent: true, depthWrite: false, blending: AdditiveBlending } : {},
@@ -195,7 +199,7 @@ export class ParticlePool {
     for (let i = 0; i < this.alive; i++) {
       const t = (this.age[i] ?? 0) / (this.life[i] ?? 1)
       const size0 = this.size0[i] ?? 1
-      const size = (size0 + ((this.size1[i] ?? size0) - size0) * t) * (this.shrink ? 1 - t * t : 1)
+      const size = (size0 + ((this.size1[i] ?? size0) - size0) * t) * (this.shrink ? 1 - t * t : 1) * this.sizeScale
       const angle = this.angle[i] ?? 0
       turn.setFromEuler(euler.set(this.upright ? 0 : angle * 0.6, angle, 0))
       matrix.compose(position.set(this.px[i] ?? 0, this.py[i] ?? 0, this.pz[i] ?? 0), turn, scale.set(size, size, size))

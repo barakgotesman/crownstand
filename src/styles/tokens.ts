@@ -216,9 +216,9 @@ export function applyTokens(root: HTMLElement): void {
  * particle system takes numbers. Bright values on purpose: sparks and rings are drawn additively.
  */
 export const FX_COLORS = {
-  flash: 0xffffff,
+  flash: 0xfff7d0,
   hit: 0xffe08a,
-  hitEnd: 0xff9a3c,
+  hitEnd: 0xff6a1f,
   ember: 0xffa23a,
   emberEnd: 0xff3d10,
   smoke: 0x8a8174,

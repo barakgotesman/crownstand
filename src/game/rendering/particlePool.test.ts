@@ -98,3 +98,17 @@ describe('ParticlePool', () => {
     pool.dispose()
   })
 })
+
+describe('ParticlePool size scale', () => {
+  it('makes every particle bigger by the scale', () => {
+    const plain = new ParticlePool(new BoxGeometry(1, 1, 1), { capacity: 2, shrink: false })
+    const bold = new ParticlePool(new BoxGeometry(1, 1, 1), { capacity: 2, shrink: false, sizeScale: 2 })
+    plain.spawn(still)
+    bold.spawn(still)
+    plain.update(0.1)
+    bold.update(0.1)
+    expect((matrixOf(bold, 0)[0] ?? 0) / (matrixOf(plain, 0)[0] ?? 1)).toBeCloseTo(2, 3)
+    plain.dispose()
+    bold.dispose()
+  })
+})

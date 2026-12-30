@@ -90,10 +90,10 @@ export class EffectsRig {
   private readonly sparks = this.mesh(buildSpark())
   private live: Effect[] = []
 
-  private readonly sparkPool = new ParticlePool(buildSpark(), { capacity: POOLS.sparks, additive: true })
-  private readonly puffPool = new ParticlePool(new SphereGeometry(0.5, 6, 4), { capacity: POOLS.puffs })
+  private readonly sparkPool = new ParticlePool(buildSpark(), { capacity: POOLS.sparks, sizeScale: 2 })
+  private readonly puffPool = new ParticlePool(new SphereGeometry(0.5, 6, 4), { capacity: POOLS.puffs, sizeScale: 1.5 })
   private readonly ringPool = new ParticlePool(new RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2), { capacity: POOLS.rings, additive: true, upright: true, shrink: false })
-  private readonly coinPool = new ParticlePool(new CylinderGeometry(0.3, 0.3, 0.07, 8), { capacity: POOLS.coins })
+  private readonly coinPool = new ParticlePool(new CylinderGeometry(0.3, 0.3, 0.07, 8), { capacity: POOLS.coins, sizeScale: 1.4 })
   private readonly random = createFxRandom(7)
   /** Share of the full number of particles to spawn, and how long they last. */
   private readonly density: number
@@ -194,7 +194,7 @@ export class EffectsRig {
 
   /** A ring of light that opens on the floor and fades as it grows. */
   private ring(at: Vec2, radius: number, life: number, from: number, to: number, y: number = FLOOR): void {
-    this.ringPool.spawn(spec({ x: at.x, y, z: at.z, life: life * this.lifeScale, size0: radius * 0.2, size1: radius, color0: from, color1: to }))
+    this.ringPool.spawn(spec({ x: at.x, y, z: at.z, life: life * this.lifeScale, size0: radius * 0.3, size1: radius * 1.5, color0: from, color1: to }))
   }
 
   /** Sparks, debris and a quick shock ring where a blow lands. */
