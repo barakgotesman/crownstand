@@ -26,10 +26,10 @@ describe('gameEventToSound', () => {
   })
 
   it('plays personal sounds only for the player', () => {
-    expect(gameEventToSound({ type: 'knighted', warbandId: PLAYER, classId: 'shieldman' }, PLAYER)).toEqual({ name: 'unit.knight' })
-    expect(gameEventToSound({ type: 'knighted', warbandId: 3, classId: 'shieldman' }, PLAYER)).toBeNull()
-    expect(gameEventToSound({ type: 'coinCollected', warbandId: PLAYER, value: 1 }, PLAYER)).toEqual({ name: 'coin.pickup' })
-    expect(gameEventToSound({ type: 'coinCollected', warbandId: 3, value: 1 }, PLAYER)).toBeNull()
+    expect(gameEventToSound({ type: 'knighted', warbandId: PLAYER, classId: 'shieldman', at: { x: 0, z: 0 } }, PLAYER)).toEqual({ name: 'unit.knight' })
+    expect(gameEventToSound({ type: 'knighted', warbandId: 3, classId: 'shieldman', at: { x: 0, z: 0 } }, PLAYER)).toBeNull()
+    expect(gameEventToSound({ type: 'coinCollected', warbandId: PLAYER, value: 1, at: { x: 0, z: 0 } }, PLAYER)).toEqual({ name: 'coin.pickup' })
+    expect(gameEventToSound({ type: 'coinCollected', warbandId: 3, value: 1, at: { x: 0, z: 0 } }, PLAYER)).toBeNull()
   })
 
   it('covers healing, falls, the Tide and the end of the match', () => {

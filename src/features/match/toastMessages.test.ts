@@ -19,15 +19,15 @@ describe('toastForEvent', () => {
   })
 
   it('announces a Knight by its name', () => {
-    const event: GameEvent = { type: 'knighted', warbandId: PLAYER, classId: 'shieldman' }
+    const event: GameEvent = { type: 'knighted', warbandId: PLAYER, classId: 'shieldman', at: { x: 0, z: 0 } }
     expect(toastForEvent(event, PLAYER, RANKS)).toEqual({ kind: 'knighted', classId: 'shieldman', text: 'Knight of the Gate! Three units joined into one' })
   })
 
   it('ignores rival warbands and events that are not upgrades', () => {
     expect(toastForEvent({ type: 'chestOpened', warbandId: 3, chestId: 1, result: 'unit', classId: 'herbalist', at: AT }, PLAYER, RANKS)).toBeNull()
-    expect(toastForEvent({ type: 'knighted', warbandId: 3, classId: 'herbalist' }, PLAYER, RANKS)).toBeNull()
+    expect(toastForEvent({ type: 'knighted', warbandId: 3, classId: 'herbalist', at: { x: 0, z: 0 } }, PLAYER, RANKS)).toBeNull()
     expect(toastForEvent({ type: 'tideStarted' }, PLAYER, RANKS)).toBeNull()
-    expect(toastForEvent({ type: 'coinCollected', warbandId: PLAYER, value: 1 }, PLAYER, RANKS)).toBeNull()
+    expect(toastForEvent({ type: 'coinCollected', warbandId: PLAYER, value: 1, at: { x: 0, z: 0 } }, PLAYER, RANKS)).toBeNull()
   })
 })
 

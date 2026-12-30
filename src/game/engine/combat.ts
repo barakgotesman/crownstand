@@ -83,7 +83,7 @@ function act(state: GameState, warband: Warband, unit: Unit, target: Target | nu
   if (stats.splash > 0) splashDamage(state, warband.id, target, stats.splash, stats.damage)
   if (stats.bonusCoinChance > 0 && state.rng.chance(stats.bonusCoinChance)) {
     warband.coin += 1
-    state.events.push({ type: 'coinCollected', warbandId: warband.id, value: 1 })
+    state.events.push({ type: 'coinCollected', warbandId: warband.id, value: 1, at: { ...unit.pos } })
   }
   unit.cooldown = stats.cooldown
   state.events.push({

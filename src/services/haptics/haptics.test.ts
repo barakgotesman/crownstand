@@ -32,7 +32,7 @@ describe('hapticForEvent', () => {
     expect(hapticForEvent({ type: 'unitDied', warbandId: 2, unitId: 1, classId: 'peddler', knight: false, at: leader }, PLAYER, leader)).toBeNull()
     expect(hapticForEvent({ type: 'chestOpened', warbandId: PLAYER, chestId: 1, result: 'unit', classId: 'peddler', at: leader }, PLAYER, leader)).toBe('chest')
     expect(hapticForEvent({ type: 'chestOpened', warbandId: 4, chestId: 1, result: 'unit', classId: 'peddler', at: leader }, PLAYER, leader)).toBeNull()
-    expect(hapticForEvent({ type: 'knighted', warbandId: PLAYER, classId: 'peddler' }, PLAYER, leader)).toBe('knight')
+    expect(hapticForEvent({ type: 'knighted', warbandId: PLAYER, classId: 'peddler', at: { x: 0, z: 0 } }, PLAYER, leader)).toBe('knight')
   })
 
   it('warns at sudden death and closes the match with a win or a loss', () => {

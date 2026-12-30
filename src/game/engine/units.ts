@@ -69,7 +69,7 @@ export function applyKnighting(state: GameState, warband: Warband): void {
       }
       warband.units = warband.units.filter((u) => !merged.includes(u))
       warband.units.push(makeUnit(state, warband, classId, true, at))
-      state.events.push({ type: 'knighted', warbandId: warband.id, classId })
+      state.events.push({ type: 'knighted', warbandId: warband.id, classId, at: { ...at } })
     }
   }
 }

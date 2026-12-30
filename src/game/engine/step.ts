@@ -28,7 +28,7 @@ function collectCoins(state: GameState): void {
     state.coins = state.coins.filter((coin) => {
       if (dist(coin.pos, warband.leader) > MATCH.coinPickupRadius) return true
       warband.coin += coin.value
-      state.events.push({ type: 'coinCollected', warbandId: warband.id, value: coin.value })
+      state.events.push({ type: 'coinCollected', warbandId: warband.id, value: coin.value, at: { ...coin.pos } })
       return false
     })
   }
