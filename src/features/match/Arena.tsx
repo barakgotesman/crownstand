@@ -6,8 +6,8 @@ import type { GameEvent } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
 import { PLAYER_ID, type MatchController } from './matchController'
 
-/** Camera offset from the followed warband: high and slightly behind, like looking at a war table. */
-const CAMERA_OFFSET = { y: 26, z: 17 }
+/** Camera offset from the followed warband: high and slightly behind, like a war table. Close enough to read units on a short landscape screen. */
+const CAMERA_OFFSET = { y: 22, z: 15 }
 
 interface ArenaProps {
   controller: MatchController

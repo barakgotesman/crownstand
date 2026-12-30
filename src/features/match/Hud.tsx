@@ -22,7 +22,7 @@ export function Hud({ snapshot, controller, onLeave }: HudProps) {
       : t('hud.tideMoving')
 
   return (
-    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
       {snapshot.burning && (
         <div className="absolute inset-0 shadow-[inset_0_0_90px_20px_rgba(255,70,20,0.75)]" aria-hidden />
       )}
@@ -55,9 +55,9 @@ export function Hud({ snapshot, controller, onLeave }: HudProps) {
       )}
 
       <div className="relative flex items-end justify-between gap-2">
-        <ul className="flex flex-wrap gap-2" aria-label="Warband">
+        <ul className="mx-auto flex flex-wrap justify-center gap-1.5" aria-label="Warband">
           {snapshot.classes.map((c) => (
-            <li key={c.classId} className="w-24 rounded-lg bg-black/55 p-2 text-xs">
+            <li key={c.classId} className="w-[4.75rem] rounded-lg bg-black/55 p-1.5 text-[11px]">
               <div className="flex justify-between">
                 <span>{t(`class.${c.classId}` as TextKey)}</span>
                 <b>
@@ -67,12 +67,14 @@ export function Hud({ snapshot, controller, onLeave }: HudProps) {
               <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/20">
                 <div className="h-full bg-emerald-400" style={{ width: `${Math.round(c.health * 100)}%` }} />
               </div>
-              <div className="mt-1 opacity-70">Rank {c.rank}</div>
+              <div className="mt-1 opacity-70">
+                {t('hud.rank')} {c.rank}
+              </div>
             </li>
           ))}
         </ul>
         <button
-          className="pointer-events-auto h-20 w-20 shrink-0 touch-none rounded-full bg-amber-700/90 font-semibold select-none active:bg-amber-600"
+          className="pointer-events-auto h-20 w-20 shrink-0 self-end touch-none rounded-full bg-amber-700/90 font-semibold select-none active:bg-amber-600"
           style={{ opacity: 0.45 + 0.55 * snapshot.march }}
           onPointerDown={() => controller.setMarch(true)}
           onPointerUp={() => controller.setMarch(false)}

@@ -38,6 +38,8 @@ export class MatchController {
   private readonly input: PlayerInput = { move: { x: 0, z: 0 }, march: false }
   /** How far we are between the previous and the current step (0 to 1), for interpolation. */
   alpha = 0
+  /** While true the simulation stands still. */
+  private paused = false
 
   private readonly bots: Bots
   private accumulator = 0
@@ -62,8 +64,9 @@ export class MatchController {
    * @returns Everything that happened, for effects, sound and haptics.
    */
   advance(frameSeconds: number): GameEvent[] {
-    this.accumulator += Math.min(frameSeconds, MAX_FRAME)
     const events: GameEvent[] = []
+    if (this.paused) return events
+    this.accumulator += Math.min(frameSeconds, MAX_FRAME)
     while (this.accumulator >= MATCH.dt && !this.isOver) {
       const commands = this.bots.think(this.state)
       commands.set(PLAYER_ID, this.playerCommand())
@@ -82,6 +85,11 @@ export class MatchController {
    */
   steer(x: number, z: number): void {
     this.input.move = { x, z }
+  }
+
+  /** Freezes or resumes the simulation, for example while the phone is turned upright. */
+  setPaused(paused: boolean): void {
+    this.paused = paused
   }
 
   /** Turns the player's March (speed burst) on or off. */

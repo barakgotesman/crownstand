@@ -2,6 +2,7 @@ import { Canvas } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import { useScreenStore } from '@/app/screenStore'
 import { useSessionStore } from '@/app/sessionStore'
+import { usePortraitPhone } from '@/app/usePortraitPhone'
 import type { HudSnapshot } from '@/game/engine/snapshot'
 import { Arena } from './Arena'
 import { Hud } from './Hud'
@@ -25,6 +26,12 @@ export function MatchScreen() {
   const [controller] = useState(() => new MatchController(seed ?? newSeed(), playerClass))
   const [snapshot, setSnapshot] = useState<HudSnapshot | null>(null)
   const finishing = useRef(false)
+  const portraitPhone = usePortraitPhone()
+
+  // The match waits while the player is asked to turn the phone sideways.
+  useEffect(() => {
+    controller.setPaused(portraitPhone)
+  }, [controller, portraitPhone])
 
   useEffect(() => {
     setSeed(null)

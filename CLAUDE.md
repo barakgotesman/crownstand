@@ -6,7 +6,7 @@ This file is the source of truth for the project. Read it before making architec
 
 A mobile-first 3D squad battle royale in a medieval world of our own. The player leads a small warband that grows during the match. Nine bot warbands compete while a living wildfire closes in. The last warband standing wins.
 
-- **Platform:** web, mobile first, desktop supported.
+- **Platform:** web, mobile first and **landscape only on phones**, desktop supported.
 - **Language:** English only in v1, with all UI text in i18n files.
 - **Match length:** 2 to 3 minutes.
 - **v1 scope:** single player against bots, 5 unit classes, 4 biomes with procedurally generated maps.
@@ -195,7 +195,7 @@ Unit-test the generator across many seeds for reachability, fairness and determi
 
 ### Principles
 
-- **Portrait first, one thumb.** Landscape and desktop adapt the same layout.
+- **Landscape first, two thumbs.** The phone is held sideways: the left thumb steers, the right thumb presses the buttons. Portrait is not supported in a match; a "turn your device" prompt asks the player to rotate. Desktop uses the same layout.
 - **Play within two taps** from opening the game.
 - The arena is the hero. HUD stays at the edges and never covers the warband.
 - Touch targets at least 48 px. Respect safe areas. No hover-only information.
@@ -212,13 +212,15 @@ Unit-test the generator across many seeds for reachability, fairness and determi
 6. **Result:** placement, warbands routed, time survived, map seed, "Play again" as the main action.
 7. **Settings:** music, effects, haptics, reduced motion, graphics quality, chest mode.
 
-### HUD layout (portrait)
+### HUD layout (landscape)
 
-- **Top:** time until the Tide moves, warbands left, coin with next chest price.
+The screen is wide and short, so keep the middle clear and use the corners.
+
+- **Top corners:** time until the Tide moves and warbands left on the left; coin with next chest price and the leave button on the right.
 - **Edges:** arrows toward nearby warbands and toward safety when outside the circle.
-- **Lower third:** floating joystick that appears where the thumb lands.
-- **Bottom corner, within thumb reach:** March and Relic buttons.
-- **Above the buttons:** warband strip with class icon, count and health.
+- **Left half:** floating joystick that appears where the left thumb lands.
+- **Bottom-right corner, within right-thumb reach:** March and Relic buttons.
+- **Bottom center:** compact warband strip with class icon, count and health. It must not cover the warband.
 
 ### Feedback the player must always get
 
@@ -265,7 +267,7 @@ Unit-test the generator across many seeds for reachability, fairness and determi
 | Validation | Zod for anything read from storage |
 | Audio | Howler.js, ZzFX |
 | Haptics | Vibration API where supported, silently skipped elsewhere |
-| Tests | Vitest, Playwright on a mobile viewport |
+| Tests | Vitest, Playwright on a landscape mobile viewport |
 | Hosting | static deploy |
 
 Frontend only. No backend and no database in v1. Ask before adding any other dependency.
@@ -350,4 +352,4 @@ Work one milestone at a time. After each, run the checks, report, and **stop for
 
 ### Definition of done
 
-Works on a phone in portrait and on desktop; loading, empty and error states handled; accessibility basics covered (labels, focus, contrast, reduced motion, shape as well as color); tests and types included; no console errors.
+Works on a phone in landscape and on desktop; loading, empty and error states handled; accessibility basics covered (labels, focus, contrast, reduced motion, shape as well as color); tests and types included; no console errors.

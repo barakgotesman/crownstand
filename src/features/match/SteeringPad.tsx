@@ -20,7 +20,8 @@ interface SteeringPadProps {
 }
 
 /**
- * A floating joystick that appears where the thumb lands, plus keyboard steering on desktop.
+ * A floating joystick that appears where the left thumb lands, plus keyboard steering on desktop.
+ * On touch screens it covers the left 60% so the right thumb stays free for the buttons.
  * It only tells the controller where to steer; the simulation reads that each step.
  * @param props - The match to steer.
  */
@@ -103,7 +104,7 @@ export function SteeringPad({ controller }: SteeringPadProps) {
 
   return (
     <div
-      className="absolute inset-0 touch-none"
+      className="absolute inset-y-0 left-0 w-3/5 touch-none [@media(pointer:fine)]:w-full"
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}

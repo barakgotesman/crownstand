@@ -14,7 +14,7 @@ export function SetupScreen() {
   return (
     <ScreenFrame title={t('setup.heading')}>
       <p>{t('setup.choose')}</p>
-      <ul className="flex w-full max-w-md flex-col gap-2" role="radiogroup" aria-label={t('setup.choose')}>
+      <ul className="grid w-full max-w-5xl grid-cols-5 gap-2" role="radiogroup" aria-label={t('setup.choose')}>
         {CLASS_IDS.map((classId) => {
           const selected = classId === playerClass
           return (
@@ -23,12 +23,12 @@ export function SetupScreen() {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setPlayerClass(classId)}
-                className={`min-h-12 w-full rounded-lg border-2 px-4 py-2 text-left ${
+                className={`min-h-12 h-full w-full rounded-lg border-2 px-3 py-2 text-left ${
                   selected ? 'border-amber-400 bg-amber-900/60' : 'border-white/20 bg-white/5'
                 }`}
               >
                 <div className="font-semibold">{t(`class.${classId}` as TextKey)}</div>
-                <div className="text-sm opacity-80">{t(`class.${classId}.blurb` as TextKey)}</div>
+                <div className="text-xs opacity-80">{t(`class.${classId}.blurb` as TextKey)}</div>
               </button>
             </li>
           )
