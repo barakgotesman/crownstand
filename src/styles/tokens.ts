@@ -130,7 +130,7 @@ export const MODEL_COLORS = {
 export const BIOME_LOOK = {
   kingsmead: { ground: '#4f9a3f', path: '#b08f55', fog: '#cfe6f2', patch: { wheat: '#f2c649', mire: '#4a6f48', ice: '#a7e6f7', embers: '#ff5a1f' } },
   drownedAbbey: { ground: '#477f62', path: '#7d7a5e', fog: '#a8c7c4', patch: { wheat: '#f2c649', mire: '#3d6b52', ice: '#a7e6f7', embers: '#ff5a1f' } },
-  wyrmpass: { ground: '#d3e6ef', path: '#9a9c9e', fog: '#e0f0f8', patch: { wheat: '#f2c649', mire: '#4a6f48', ice: '#7fd6f2', embers: '#ff5a1f' } },
+  wyrmpass: { ground: '#a6c2d8', path: '#7f8791', fog: '#c4dbee', patch: { wheat: '#f2c649', mire: '#4a6f48', ice: '#7fd6f2', embers: '#ff5a1f' } },
   ashenKeep: { ground: '#6a4338', path: '#8a6450', fog: '#5b2d26', patch: { wheat: '#f2c649', mire: '#4a6f48', ice: '#a7e6f7', embers: '#ff6a1f' } },
 } as const
 
@@ -176,9 +176,9 @@ export const WEATHER_LOOK = {
  * paint the rim of the diorama and the war table it stands on.
  */
 export const GROUND_LOOK = {
-  kingsmead: { base: '#72b04a', light: '#a4d45c', dark: '#4e9040', accent: '#d8c45a', dirt: '#b08f58', wet: '#4f7f3c', rim: '#3d7a35', soil: '#7a5638', rock: '#8d867a', table: '#6b4a2e' },
+  kingsmead: { base: '#5fb03a', light: '#a2dc4e', dark: '#37803a', accent: '#d8c45a', dirt: '#b08f58', wet: '#4f7f3c', rim: '#3d7a35', soil: '#7a5638', rock: '#8d867a', table: '#6b4a2e' },
   drownedAbbey: { base: '#5f8070', light: '#86a88a', dark: '#3d5c50', accent: '#9aa86a', dirt: '#857e5e', wet: '#34524a', rim: '#2f4b42', soil: '#4e4a3a', rock: '#6f7570', table: '#4d3f33' },
-  wyrmpass: { base: '#d6e6ee', light: '#f6fbfd', dark: '#9db9ca', accent: '#8d9faa', dirt: '#9b9b98', wet: '#7fb0c8', rim: '#7e9db0', soil: '#7d746a', rock: '#8c9199', table: '#5a4636' },
+  wyrmpass: { base: '#a9c4da', light: '#d6e8f4', dark: '#6b8cab', accent: '#7f95aa', dirt: '#8a8e96', wet: '#5b98bd', rim: '#52718b', soil: '#7d746a', rock: '#8c9199', table: '#5a4636' },
   ashenKeep: { base: '#51403a', light: '#76604f', dark: '#2f2421', accent: '#8a3d22', dirt: '#3a2d28', wet: '#6a2c18', rim: '#241b18', soil: '#33261f', rock: '#4f4a48', table: '#3a2a22' },
 } as const
 
