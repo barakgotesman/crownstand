@@ -216,10 +216,10 @@ Unit-test the generator across many seeds for reachability, fairness and determi
 
 The screen is wide and short, so keep the middle clear and use the corners.
 
-- **Top corners:** time until the Tide moves and warbands left on the left; coin with next chest price and the leave button on the right.
-- **Edges:** arrows toward nearby warbands and toward safety when outside the circle.
+- **Top corners:** time until the Tide moves and warbands left on the left; coin, then the pause and leave buttons on the right. There is no permanent chest price: a chest shows its own cost only when the player is close to it.
+- **Edges:** one arrow, toward safe ground, only while the warband is outside the circle. There are no arrows toward rival warbands: finding and hunting them is the game.
 - **Left side:** an invisible floating joystick: wherever the left thumb lands becomes the center and dragging steers. Nothing is drawn, because touching the screen to move is obvious.
-- **Bottom-right corner, within right-thumb reach:** March and Relic buttons.
+- **Bottom-right corner, within right-thumb reach:** the March button, a winged-boot icon with no text, and the Relic button. The sprint meter is the player's circle on the floor: an arc that drains while marching and fills like a loader while it recharges.
 - **No per-unit cards.** Rank is read from the models (studs, shoulder plate, Knight regalia). Health bars float above units: the player's own only once they are hurt, enemies only when the player is close to them.
 
 ### Feedback the player must always get
