@@ -90,3 +90,46 @@ describe('MatchController hint progress', () => {
     expect(match.hintProgress.moved).toBe(true)
   })
 })
+
+describe('MatchController tapping to focus', () => {
+  /** A controller whose screen maps straight onto the ground, one screen unit to ten ground units. */
+  const withProjector = (): MatchController => {
+    const match = make()
+    match.setGroundProjector((x, y) => ({ x: x * 10, z: y * 10 }))
+    return match
+  }
+
+  it('makes the player focus the enemy warband tapped, and lets go when tapped again', () => {
+    const match = withProjector()
+    const rival = match.state.warbands.find((w) => !w.isPlayer && w.units[0])
+    const unit = rival?.units[0]
+    if (!rival || !unit) throw new Error('no rival')
+    unit.pos = { x: 30, z: 10 }
+    unit.prev = { x: 30, z: 10 }
+
+    match.tap(3, 1)
+    match.advance(0.1)
+    expect(match.state.warbands[0]?.focus).toBe(rival.id)
+
+    match.tap(3, 1)
+    match.advance(0.1)
+    expect(match.state.warbands[0]?.focus).toBeNull()
+  })
+
+  it('ignores a tap on empty ground or when the screen shows the sky', () => {
+    const match = withProjector()
+    match.tap(-39, -39)
+    match.advance(0.1)
+    expect(match.state.warbands[0]?.focus).toBeNull()
+
+    match.setGroundProjector(() => null)
+    match.tap(0, 0)
+    match.advance(0.1)
+    expect(match.state.warbands[0]?.focus).toBeNull()
+  })
+
+  it('does nothing before the 3D view has registered how the screen maps to the ground', () => {
+    const match = make()
+    expect(() => match.tap(0, 0)).not.toThrow()
+  })
+})

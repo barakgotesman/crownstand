@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
 import type { MatchController } from './matchController'
+import { isTap, type TouchPoint } from './tap'
 
 /** Thumb travel, in pixels, that counts as full speed. */
 const JOYSTICK_RADIUS = 56
@@ -23,11 +24,13 @@ interface SteeringPadProps {
  * An invisible floating joystick: wherever the left thumb lands becomes the center, and dragging
  * steers. Nothing is drawn, since touching the screen to move is obvious. Keyboard steering works
  * on desktop. On touch screens it covers the left 60% so the right thumb stays free for the buttons.
+ * A quick tap anywhere on the playfield picks the enemy warband nearest that spot to fight first.
  * It only tells the controller where to steer; the simulation reads that each step.
  * @param props - The match to steer.
  */
 export function SteeringPad({ controller }: SteeringPadProps) {
   const origin = useRef<{ id: number; x: number; y: number } | null>(null)
+  const tapStart = useRef<TouchPoint | null>(null)
 
   useEffect(() => {
     const held = new Set<string>()
@@ -67,7 +70,21 @@ export function SteeringPad({ controller }: SteeringPadProps) {
     }
   }, [controller])
 
+  /** Remembers where and when a touch began, so a quick tap can be told from steering. */
+  const startTap = (e: PointerEvent<HTMLDivElement>): void => {
+    tapStart.current = { x: e.clientX, y: e.clientY, time: e.timeStamp }
+  }
+
+  /** A quick tap picks the enemy warband near that spot, if any. */
+  const endTap = (e: PointerEvent<HTMLDivElement>): void => {
+    const start = tapStart.current
+    tapStart.current = null
+    if (!start || !isTap(start, { x: e.clientX, y: e.clientY, time: e.timeStamp })) return
+    controller.tap((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2)
+  }
+
   const onDown = (e: PointerEvent<HTMLDivElement>): void => {
+    startTap(e)
     if (origin.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
     origin.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
@@ -84,18 +101,23 @@ export function SteeringPad({ controller }: SteeringPadProps) {
   }
 
   const onUp = (e: PointerEvent<HTMLDivElement>): void => {
+    endTap(e)
     if (origin.current?.id !== e.pointerId) return
     origin.current = null
     controller.steer(0, 0)
   }
 
   return (
-    <div
-      className="absolute inset-y-0 left-0 w-3/5 touch-none [@media(pointer:fine)]:w-full"
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={onUp}
-    />
+    <>
+      <div
+        className="absolute inset-y-0 left-0 w-3/5 touch-none [@media(pointer:fine)]:w-full"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      />
+      {/* The right side does not steer, but a tap there still picks an enemy; HUD buttons sit above it. */}
+      <div className="absolute inset-y-0 right-0 w-2/5 [@media(pointer:fine)]:hidden" onPointerDown={startTap} onPointerUp={endTap} onPointerCancel={() => (tapStart.current = null)} />
+    </>
   )
 }

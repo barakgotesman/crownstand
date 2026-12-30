@@ -3,9 +3,10 @@ import type { BiomeId } from '@/game/config/biomes'
 import type { ClassId } from '@/game/config/classes'
 import { MATCH } from '@/game/config/match'
 import { createMatch } from '@/game/engine/create'
+import { pickFocus } from '@/game/engine/focus'
 import { hudSnapshot, type HudSnapshot } from '@/game/engine/snapshot'
 import { drainEvents, stepMatch } from '@/game/engine/step'
-import type { Command, GameEvent, GameState } from '@/game/engine/types'
+import type { Command, GameEvent, GameState, Vec2 } from '@/game/engine/types'
 import { newProgress, noteEvents, noteMovement } from './hintProgress'
 import { introLength, introStage, type IntroStage } from './introTimeline'
 
@@ -45,6 +46,10 @@ export class MatchController {
   private readonly input: PlayerInput = { move: { x: 0, z: 0 }, march: false }
   /** How far we are between the previous and the current step (0 to 1), for interpolation. */
   alpha = 0
+  /** Turns a spot on the screen into a point on the ground; the 3D view registers it. */
+  private projector: ((ndcX: number, ndcY: number) => Vec2 | null) | null = null
+  /** A focus the player asked for that the next simulation step should carry out. */
+  private pendingFocus: number | null | undefined = undefined
   /** The reasons the simulation is standing still right now. */
   private readonly pauses = new Set<PauseReason>()
 
@@ -161,6 +166,27 @@ export class MatchController {
     else this.pauses.delete(reason)
   }
 
+  /**
+   * Registers how the screen maps to the ground, so a tap can find the units it landed near.
+   * @param projector - Maps normalized screen space (-1 to 1) to a ground point, or null for the sky.
+   */
+  setGroundProjector(projector: ((ndcX: number, ndcY: number) => Vec2 | null) | null): void {
+    this.projector = projector
+  }
+
+  /**
+   * Handles a quick tap on the playfield: tapping near an enemy warband makes the player's units fight
+   * it first, tapping the same warband again lets go of it, and tapping empty ground changes nothing.
+   * @param ndcX - Horizontal tap position in normalized screen space, -1 at the left edge.
+   * @param ndcY - Vertical tap position, -1 at the bottom edge.
+   */
+  tap(ndcX: number, ndcY: number): void {
+    const ground = this.projector?.(ndcX, ndcY)
+    if (!ground) return
+    const focus = pickFocus(this.state, PLAYER_ID, ground)
+    if (focus !== undefined) this.pendingFocus = focus
+  }
+
   /** Turns the player's March (speed burst) on or off. */
   setMarch(on: boolean): void {
     this.input.march = on
@@ -188,6 +214,8 @@ export class MatchController {
 
   /** Turns the raw steering into a command. The player opens chests on the move when they can pay. */
   private playerCommand(): Command {
-    return { move: { ...this.input.move }, march: this.input.march, openChest: true }
+    const focus = this.pendingFocus
+    this.pendingFocus = undefined
+    return { move: { ...this.input.move }, march: this.input.march, openChest: true, ...(focus === undefined ? {} : { focus }) }
   }
 }

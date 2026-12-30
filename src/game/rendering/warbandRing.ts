@@ -151,6 +151,8 @@ export class WarbandRings {
   private readonly discs = this.mesh(new CircleGeometry(1, 40), 0.2)
   private readonly edges = this.mesh(new RingGeometry(0.93, 1, 48), 0.95)
   private readonly halo = this.mesh(new RingGeometry(1.04, 1.16, 48), 0.14)
+  /** The reticle drawn around the enemy warband the player has chosen to fight first. */
+  private readonly reticle = this.mesh(new RingGeometry(1.1, 1.3, 48), 0.9)
   /** Uniform values, kept here so each frame sets them directly. */
   private readonly arcFill = { value: 1 }
   private readonly arcColor = { value: new Color(NORMAL_COLOR) }
@@ -222,6 +224,20 @@ export class WarbandRings {
     this.commit(this.discs, count)
     this.commit(this.edges, count)
     this.commit(this.halo, halos)
+    this.drawReticle(state, time)
+  }
+
+  /** Rings the enemy warband the player focused on, in Tide fire, pulsing a little faster than the player's own ring. */
+  private drawReticle(state: GameState, time: number): void {
+    const focus = state.warbands.find((w) => w.isPlayer)?.focus ?? null
+    const circle = focus === null ? undefined : this.circles.get(focus)
+    if (!circle) {
+      this.commit(this.reticle, 0)
+      return
+    }
+    this.place(this.reticle, 0, circle, 1 + (this.reducedMotion ? 0 : Math.sin(time * 7) * 0.05))
+    this.reticle.setColorAt(0, tint.set(UI_COLORS.fire))
+    this.commit(this.reticle, 1)
   }
 
   /** Sets the sprint arc over the player's circle: its length is the March meter. */

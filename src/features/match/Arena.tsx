@@ -5,6 +5,7 @@ import { MATCH } from '@/game/config/match'
 import { CAMERA, cameraPose, initCamera, introPose, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { EffectsRig } from '@/game/rendering/effectsRig'
 import { HealthBars } from '@/game/rendering/healthBars'
+import { groundPoint } from '@/game/rendering/groundPick'
 import { MapRig } from '@/game/rendering/mapRig'
 import { BIOME_LOOK, UI_COLORS } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
@@ -45,6 +46,13 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const rings = useMemo(() => new WarbandRings(), [])
   const bars = useMemo(() => new HealthBars(), [])
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
+  const sceneCamera = useThree((s) => s.camera)
+
+  // Let a tap on the screen find the ground under it, so the player can pick an enemy warband.
+  useEffect(() => {
+    controller.setGroundProjector((x, y) => groundPoint(sceneCamera, x, y))
+    return () => controller.setGroundProjector(null)
+  }, [controller, sceneCamera])
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const rig = useRef<CameraState | null>(null)
   const fightLeft = useRef(0)

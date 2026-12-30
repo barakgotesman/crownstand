@@ -135,3 +135,31 @@ describe('the player circle as a sprint meter', () => {
     rig.dispose()
   })
 })
+
+describe('WarbandRings focus reticle', () => {
+  const reticleCount = (rig: WarbandRings): number => {
+    const meshes = rig.group.children.filter((c): c is InstancedMesh => c instanceof InstancedMesh)
+    return meshes[meshes.length - 1]?.count ?? -1
+  }
+
+  it('rings the enemy warband the player chose to fight, and only that one', () => {
+    const state = createMatch({ seed: 6, playerClass: 'herbalist' })
+    const player = state.warbands.find((w) => w.isPlayer)
+    const rival = state.warbands.find((w) => !w.isPlayer)
+    if (!player || !rival) throw new Error('missing warbands')
+    const rig = new WarbandRings()
+
+    rig.draw(state, 1 / 60, 0)
+    expect(reticleCount(rig)).toBe(0)
+
+    player.focus = rival.id
+    rig.draw(state, 1 / 60, 0)
+    expect(reticleCount(rig)).toBe(1)
+
+    rival.routed = true
+    rival.units = []
+    rig.draw(state, 1 / 60, 0)
+    expect(reticleCount(rig)).toBe(0)
+    rig.dispose()
+  })
+})
