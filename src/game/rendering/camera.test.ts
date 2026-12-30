@@ -5,6 +5,7 @@ import {
   damp,
   frameDistance,
   initCamera,
+  introPose,
   lookAhead,
   stepCamera,
   type CameraInput,
@@ -141,5 +142,36 @@ describe('cameraPose', () => {
     expect(position.z).toBeGreaterThan(state.z)
     const dist = Math.hypot(position.y - target.y, position.z - target.z)
     expect(dist).toBeCloseTo(state.distance)
+  })
+})
+
+describe('introPose', () => {
+  const state = { x: 3, z: -4, distance: 15, ahead: { x: 0, z: 0 } }
+
+  it('ends exactly on the follow view', () => {
+    const intro = introPose(state, 1)
+    const follow = cameraPose(state)
+    expect(intro.position.x).toBeCloseTo(follow.position.x)
+    expect(intro.position.y).toBeCloseTo(follow.position.y)
+    expect(intro.position.z).toBeCloseTo(follow.position.z)
+    expect(intro.target).toEqual(follow.target)
+  })
+
+  it('starts much higher and farther away, looking at the same spot', () => {
+    const start = introPose(state, 0)
+    const follow = cameraPose(state)
+    expect(start.position.y).toBeGreaterThan(follow.position.y * 2)
+    expect(start.target).toEqual(follow.target)
+  })
+
+  it('comes down steadily as the amount grows, and clamps outside 0 to 1', () => {
+    let last = Infinity
+    for (let a = 0; a <= 1.0001; a += 0.1) {
+      const y = introPose(state, a).position.y
+      expect(y).toBeLessThan(last + 1e-9)
+      last = y
+    }
+    expect(introPose(state, -3).position.y).toBeCloseTo(introPose(state, 0).position.y)
+    expect(introPose(state, 9).position.y).toBeCloseTo(introPose(state, 1).position.y)
   })
 })

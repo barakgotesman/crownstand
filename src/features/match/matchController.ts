@@ -6,6 +6,7 @@ import { createMatch } from '@/game/engine/create'
 import { hudSnapshot, type HudSnapshot } from '@/game/engine/snapshot'
 import { drainEvents, stepMatch } from '@/game/engine/step'
 import type { Command, GameEvent, GameState } from '@/game/engine/types'
+import { introLength, introStage, type IntroStage } from './introTimeline'
 
 /** The player's steering, written by the input layer and read each simulation step. */
 export interface PlayerInput {
@@ -46,6 +47,10 @@ export class MatchController {
   /** The reasons the simulation is standing still right now. */
   private readonly pauses = new Set<PauseReason>()
 
+  /** Seconds into the match intro, or null when there is none (or it is over). */
+  private introElapsed: number | null = null
+  private introReduced = false
+
   private readonly bots: Bots
   private accumulator = 0
 
@@ -57,6 +62,43 @@ export class MatchController {
   constructor(seed: number, playerClass: ClassId, biome: BiomeId | null) {
     this.state = createMatch({ seed, playerClass, biome })
     this.bots = createBots(seed)
+  }
+
+  /**
+   * Starts the intro: the camera flies in and a countdown runs while the simulation is held still.
+   * @param reducedMotion - True to skip the fly-in and count down faster.
+   */
+  beginIntro(reducedMotion: boolean): void {
+    this.introElapsed = 0
+    this.introReduced = reducedMotion
+    this.setPaused('intro', true)
+  }
+
+  /** True while the intro is running. */
+  get introActive(): boolean {
+    return this.introElapsed !== null
+  }
+
+  /** Where the intro is now; once it is over, the camera is in place and there is no number. */
+  get intro(): IntroStage {
+    return this.introElapsed === null ? { amount: 1, count: null, done: true } : introStage(this.introElapsed, this.introReduced)
+  }
+
+  /**
+   * Moves the intro clock on and releases the simulation when it ends. Called every frame, even
+   * while the match is held still.
+   * @param seconds - Real time since the last frame.
+   */
+  tickIntro(seconds: number): void {
+    if (this.introElapsed === null) return
+    this.introElapsed += Math.min(seconds, MAX_FRAME)
+    if (this.introElapsed >= introLength(this.introReduced)) this.skipIntro()
+  }
+
+  /** Ends the intro at once, for a player who taps to skip it. */
+  skipIntro(): void {
+    this.introElapsed = null
+    this.setPaused('intro', false)
   }
 
   /** True once the match is decided or the player's warband is routed. */

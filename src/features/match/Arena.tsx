@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, PerspectiveCamera, type Mesh } from 'three'
 import { MATCH } from '@/game/config/match'
-import { CAMERA, cameraPose, initCamera, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
+import { CAMERA, cameraPose, initCamera, introPose, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { EffectsRig } from '@/game/rendering/effectsRig'
 import { HealthBars } from '@/game/rendering/healthBars'
 import { MapRig } from '@/game/rendering/mapRig'
@@ -74,6 +74,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   )
 
   useFrame(({ camera: view }, delta) => {
+    controller.tickIntro(delta)
     const events = controller.advance(delta)
     onEvents?.(events)
     units.observe(events)
@@ -113,7 +114,8 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       const input = cameraInput(focus, x, z, fightLeft.current > 0)
       const current = rig.current ?? (rig.current = initCamera(input))
       stepCamera(current, input, delta)
-      const pose = cameraPose(current)
+      // While the intro runs the camera comes down from a high view; afterwards it is the follow view.
+      const pose = controller.introActive ? introPose(current, controller.intro.amount) : cameraPose(current)
       view.position.set(pose.position.x, pose.position.y, pose.position.z)
       view.lookAt(pose.target.x, pose.target.y, pose.target.z)
     }

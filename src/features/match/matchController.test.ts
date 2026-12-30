@@ -47,3 +47,36 @@ describe('MatchController pausing', () => {
     expect(match.state.tick).toBeLessThanOrEqual(2)
   })
 })
+
+describe('MatchController intro', () => {
+  it('holds the match while the intro runs, then lets it start', () => {
+    const match = make()
+    match.beginIntro(false)
+    expect(match.introActive).toBe(true)
+    match.advance(0.5)
+    expect(match.state.tick).toBe(0)
+
+    for (let i = 0; i < 80; i++) match.tickIntro(0.1)
+    expect(match.introActive).toBe(false)
+    expect(match.isPaused).toBe(false)
+    match.advance(0.5)
+    expect(match.state.tick).toBeGreaterThan(0)
+  })
+
+  it('ends at once when skipped, and shows the camera in place afterwards', () => {
+    const match = make()
+    match.beginIntro(false)
+    expect(match.intro.amount).toBe(0)
+    match.skipIntro()
+    expect(match.introActive).toBe(false)
+    expect(match.intro).toEqual({ amount: 1, count: null, done: true })
+  })
+
+  it('stays paused after the intro if the phone is still upright', () => {
+    const match = make()
+    match.setPaused('rotate', true)
+    match.beginIntro(true)
+    match.skipIntro()
+    expect(match.isPaused).toBe(true)
+  })
+})

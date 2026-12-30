@@ -6,6 +6,7 @@ import { usePortraitPhone } from '@/app/usePortraitPhone'
 import type { HudSnapshot } from '@/game/engine/snapshot'
 import { Arena } from './Arena'
 import { Hud } from './Hud'
+import { Intro } from './Intro'
 import { MatchController } from './matchController'
 import { dprRange } from '@/features/settings/settingsLogic'
 import { useSettingsStore } from '@/features/settings/settingsStore'
@@ -32,6 +33,12 @@ export function MatchScreen() {
   const portraitPhone = usePortraitPhone()
   const graphics = useSettingsStore((s) => s.settings.graphics)
   const { toasts, onEvents } = useToasts(controller)
+  const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+  // The match begins with the camera flying in and a short countdown.
+  useEffect(() => {
+    controller.beginIntro(reducedMotion)
+  }, [controller, reducedMotion])
 
   // The match waits while the player is asked to turn the phone sideways.
   useEffect(() => {
@@ -68,6 +75,7 @@ export function MatchScreen() {
       <SteeringPad controller={controller} />
       <Hud snapshot={snapshot} controller={controller} onLeave={leave} />
       <Toasts toasts={toasts} />
+      <Intro controller={controller} reducedMotion={reducedMotion} />
     </main>
   )
 }

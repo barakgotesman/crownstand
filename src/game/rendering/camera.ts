@@ -141,3 +141,32 @@ export function cameraPose(state: CameraState): CameraPose {
     position: { x: state.x, y: Math.sin(CAMERA.tilt) * state.distance, z: state.z + Math.cos(CAMERA.tilt) * state.distance },
   }
 }
+
+/** The high, wide view the match intro starts from, as multiples and angles of the follow view. */
+export const INTRO_VIEW = {
+  /** How many times farther than the follow distance the camera starts. */
+  distance: 2.6,
+  /** Steeper tilt: almost straight down on the whole arena. */
+  tilt: 1.32,
+  /** A quarter turn the other way, which the fly-in unwinds as it lands. */
+  yaw: 0.7,
+} as const
+
+/**
+ * The camera pose during the intro fly-in: from a high, steep, slightly turned view down to the
+ * normal follow view over the warband. At full amount it is exactly the follow pose.
+ * @param state - Camera state of the follow view.
+ * @param amount - How far down the camera has come, 0 (high) to 1 (in place).
+ * @returns Where to put the camera and what it looks at.
+ */
+export function introPose(state: CameraState, amount: number): CameraPose {
+  const rest = 1 - Math.min(1, Math.max(0, amount))
+  const distance = state.distance * (1 + (INTRO_VIEW.distance - 1) * rest)
+  const tilt = CAMERA.tilt + (INTRO_VIEW.tilt - CAMERA.tilt) * rest
+  const yaw = INTRO_VIEW.yaw * rest
+  const flat = Math.cos(tilt) * distance
+  return {
+    target: { x: state.x, y: 0, z: state.z },
+    position: { x: state.x + Math.sin(yaw) * flat, y: Math.sin(tilt) * distance, z: state.z + Math.cos(yaw) * flat },
+  }
+}

@@ -111,5 +111,6 @@
   "stats.played": "Matches played",
   "stats.wins": "Crowns claimed",
   "stats.best": "Best placement",
-  "stats.longest": "Longest night survived"
+  "stats.longest": "Longest night survived",
+  "intro.skip": "Tap to skip"
 }
