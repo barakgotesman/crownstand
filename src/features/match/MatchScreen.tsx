@@ -7,6 +7,8 @@ import type { HudSnapshot } from '@/game/engine/snapshot'
 import { Arena } from './Arena'
 import { Hud } from './Hud'
 import { MatchController } from './matchController'
+import { dprRange } from '@/features/settings/settingsLogic'
+import { useSettingsStore } from '@/features/settings/settingsStore'
 import { SteeringPad } from './SteeringPad'
 import { Toasts, useToasts } from './Toasts'
 
@@ -28,6 +30,7 @@ export function MatchScreen() {
   const [snapshot, setSnapshot] = useState<HudSnapshot | null>(null)
   const finishing = useRef(false)
   const portraitPhone = usePortraitPhone()
+  const graphics = useSettingsStore((s) => s.settings.graphics)
   const { toasts, onEvents } = useToasts(controller)
 
   // The match waits while the player is asked to turn the phone sideways.
@@ -59,7 +62,7 @@ export function MatchScreen() {
 
   return (
     <main className="relative h-full w-full overflow-hidden">
-      <Canvas dpr={[1, 2]} camera={{ fov: 45, near: 0.5, far: 200 }}>
+      <Canvas dpr={dprRange(graphics)} camera={{ fov: 45, near: 0.5, far: 200 }}>
         <Arena controller={controller} onEvents={onEvents} />
       </Canvas>
       <SteeringPad controller={controller} />

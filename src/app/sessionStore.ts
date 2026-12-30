@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { BiomeId } from '@/game/config/biomes'
 import type { ClassId } from '@/game/config/classes'
 import type { MatchResult } from '@/features/match/matchController'
+import { recordMatch } from '@/storage/localStats'
 
 interface SessionState {
   playerClass: ClassId
@@ -25,5 +26,8 @@ export const useSessionStore = create<SessionState>((set) => ({
   setPlayerClass: (playerClass) => set({ playerClass }),
   setBiome: (biome) => set({ biome }),
   setSeed: (seed) => set({ seed }),
-  setResult: (lastResult) => set({ lastResult }),
+  setResult: (lastResult) => {
+    recordMatch({ placement: lastResult.placement, secondsSurvived: lastResult.secondsSurvived })
+    set({ lastResult })
+  },
 }))
