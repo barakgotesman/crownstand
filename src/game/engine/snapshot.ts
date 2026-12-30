@@ -1,5 +1,4 @@
 import { TIDE } from '../config/match'
-import { chestPrice } from './chests'
 import { scoreboard, type ScoreRow } from './scoreboard'
 import type { GameState } from './types'
 
@@ -8,7 +7,6 @@ export interface HudSnapshot {
   time: number
   warbandsLeft: number
   coin: number
-  chestPrice: number
   /** Seconds until the circle starts moving, or 0 once it has. */
   secondsToTide: number
   burning: boolean
@@ -32,7 +30,6 @@ export function hudSnapshot(state: GameState, warbandId: number): HudSnapshot {
     time: state.time,
     warbandsLeft: state.warbands.filter((w) => !w.routed).length,
     coin: warband.coin,
-    chestPrice: chestPrice(warband.units.length),
     secondsToTide: Math.max(0, TIDE.calmSeconds - state.time),
     burning: warband.burning,
     march: warband.march,

@@ -21,7 +21,6 @@ interface HudProps {
  */
 export function Hud({ snapshot, controller, onLeave, onPause }: HudProps) {
   if (!snapshot) return null
-  const canAfford = snapshot.coin >= snapshot.chestPrice
   // Out of breath: a march cannot start until the meter has recovered a little.
   const spent = snapshot.march < MATCH.marchResume
   const tideText =
@@ -45,9 +44,6 @@ export function Hud({ snapshot, controller, onLeave, onPause }: HudProps) {
         <div className="rounded-chip border-2 border-line bg-panel/90 px-3 py-2 text-right">
           <div>
             {t('hud.coin')}: <b>{snapshot.coin}</b>
-          </div>
-          <div className={`text-xs ${canAfford ? 'text-gold' : 'opacity-80'}`}>
-            {t('hud.nextChest')}: {snapshot.chestPrice}
           </div>
         </div>
         <div className="flex gap-2">

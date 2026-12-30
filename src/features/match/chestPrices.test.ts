@@ -20,10 +20,10 @@ function arenaWithChests(xs: number[]): GameState {
 
 describe('chestLabels', () => {
   it('shows nearest chests first, at most a few, and none out of range', () => {
-    const state = arenaWithChests([10, 4, 6, 8, LABEL_RANGE + 5])
+    const state = arenaWithChests([5.5, 2, 3, 4, LABEL_RANGE + 5])
     const labels = chestLabels(state, 0)
     expect(labels).toHaveLength(LABEL_SLOTS)
-    expect(labels.map((l) => l.pos.x)).toEqual([4, 6, 8])
+    expect(labels.map((l) => l.pos.x)).toEqual([2, 3, 4])
   })
 
   it('prices chests by the warband size and says when the player is short', () => {
@@ -36,7 +36,7 @@ describe('chestLabels', () => {
   })
 
   it('is affordable when the player can pay but is not yet in reach', () => {
-    const state = arenaWithChests([8])
+    const state = arenaWithChests([5])
     const player = state.warbands[0]
     if (!player) throw new Error('no player')
     player.coin = 99

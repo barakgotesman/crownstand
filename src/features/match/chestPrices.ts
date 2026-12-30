@@ -2,8 +2,8 @@ import { MATCH } from '@/game/config/match'
 import { chestHasUse, chestPrice } from '@/game/engine/chests'
 import type { GameState, Vec2 } from '@/game/engine/types'
 
-/** Chests this near the player's leader get a price label. */
-export const LABEL_RANGE = 14
+/** Chests this near the player's leader get a price label; farther ones say nothing. */
+export const LABEL_RANGE = 6
 /** Most labels shown at once; the view keeps exactly this many pooled. */
 export const LABEL_SLOTS = 3
 
