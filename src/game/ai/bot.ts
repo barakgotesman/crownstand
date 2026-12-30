@@ -1,6 +1,7 @@
 import { statsFor } from '../config/classes'
 import { MATCH } from '../config/match'
 import { chestPrice } from '../engine/chests'
+import { directionAround, isOpenGround } from '../engine/navigation'
 import { createRng, type Rng } from '../engine/rng'
 import type { Command, GameState, Personality, Vec2, Warband } from '../engine/types'
 import { dist } from '../engine/vec'
@@ -45,6 +46,14 @@ export interface Bots {
 function direction(from: Vec2, to: Vec2): Vec2 {
   const d = dist(from, to)
   return d === 0 ? { x: 0, z: 0 } : { x: (to.x - from.x) / d, z: (to.z - from.z) / d }
+}
+
+/**
+ * The direction to walk to reach a point, going over the nearest bridge or through the nearest
+ * pass when water or a wall is in the way. A player can see the river and the bridges too.
+ */
+function route(state: GameState, from: Vec2, to: Vec2): Vec2 {
+  return directionAround(state.map, from, to)
 }
 
 /** Rough strength of a warband: its total health. */
@@ -100,11 +109,16 @@ export function createBots(seed: number): Bots {
   const rng: Rng = createRng(seed ^ 0x9e3779b9)
   const memories = new Map<number, Memory>()
 
-  /** Picks a wandering target near the safe circle so idle bots drift toward safety. */
+  /** Picks a wandering target near the safe circle so idle bots drift toward safety, on dry ground. */
   const newWaypoint = (state: GameState): Vec2 => {
-    const angle = rng.range(0, Math.PI * 2)
-    const r = Math.sqrt(rng.next()) * state.tide.radius * 0.7
-    return { x: state.tide.center.x + Math.cos(angle) * r, z: state.tide.center.z + Math.sin(angle) * r }
+    let point = state.tide.center
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const angle = rng.range(0, Math.PI * 2)
+      const r = Math.sqrt(rng.next()) * state.tide.radius * 0.7
+      point = { x: state.tide.center.x + Math.cos(angle) * r, z: state.tide.center.z + Math.sin(angle) * r }
+      if (isOpenGround(state.map, point)) break
+    }
+    return point
   }
 
   const decide = (state: GameState, me: Warband, memory: Memory): Command => {
@@ -119,7 +133,7 @@ export function createBots(seed: number): Bots {
     // 1. The Tide beats everything: get back onto safe ground.
     const fromCenter = dist(me.leader, state.tide.center)
     if (fromCenter > state.tide.radius - TIDE_MARGIN) {
-      return go('escapeTide', direction(me.leader, state.tide.center), fromCenter > state.tide.radius)
+      return go('escapeTide', route(state, me.leader, state.tide.center), fromCenter > state.tide.radius)
     }
 
     // During the opening peace, bots ignore rivals unless one is right on top of them.
@@ -131,7 +145,7 @@ export function createBots(seed: number): Bots {
     // 2. Run from a stronger rival, drifting toward the middle of the circle.
     if (rival && rival.distance < 14 && power(rival.thing) * persona.fleeFactor > myPower) {
       const away = direction(rival.pos, me.leader)
-      const home = direction(me.leader, state.tide.center)
+      const home = route(state, me.leader, state.tide.center)
       return go('flee', { x: away.x + home.x * 0.5, z: away.z + home.z * 0.5 }, true)
     }
 
@@ -144,23 +158,23 @@ export function createBots(seed: number): Bots {
       const chest = nearestSeen(me, state.chests, VISION)
       if (chest) {
         const near = chest.distance <= MATCH.chestReachRadius - 0.5
-        return go('openChest', near ? still : direction(me.leader, chest.pos))
+        return go('openChest', near ? still : route(state, me.leader, chest.pos))
       }
     }
 
     // 5. Hunt a weaker rival, or a creature for the coin it carries.
     if (rival && rival.distance <= persona.huntRange && myPower * persona.engageFactor >= power(rival.thing)) {
-      return go('hunt', direction(me.leader, rival.pos))
+      return go('hunt', route(state, me.leader, rival.pos))
     }
     if (creature && (me.personality === 'greedy' || creature.thing.kind === 'imp') && creature.distance <= 12) {
-      return go('hunt', direction(me.leader, creature.pos))
+      return go('hunt', route(state, me.leader, creature.pos))
     }
 
     // 6. Gather coin, otherwise wander toward safe ground.
     const coin = nearestSeen(me, state.coins, VISION)
-    if (coin) return go('gather', direction(me.leader, coin.pos))
-    if (!memory.waypoint || dist(me.leader, memory.waypoint) < 2) memory.waypoint = newWaypoint(state)
-    return go('gather', direction(me.leader, memory.waypoint))
+    if (coin) return go('gather', route(state, me.leader, coin.pos))
+    if (!memory.waypoint || dist(me.leader, memory.waypoint) < 3) memory.waypoint = newWaypoint(state)
+    return go('gather', route(state, me.leader, memory.waypoint))
   }
 
   return {

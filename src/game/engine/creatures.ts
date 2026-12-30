@@ -1,7 +1,8 @@
 import { CREATURES } from '../config/match'
 import { pushOutOfObstacles } from './ground'
+import { stepAround } from './navigation'
 import type { GameState, Unit } from './types'
-import { dist, stepToward } from './vec'
+import { dist } from './vec'
 
 /**
  * Wild creatures chase and bite the nearest unit that strays within their aggro range.
@@ -28,7 +29,7 @@ export function updateCreatures(state: GameState, dt: number): void {
     if (!prey) continue
 
     if (bestDist > stats.reach) {
-      stepToward(creature.pos, prey.pos, stats.speed * dt)
+      stepAround(state.map, creature.pos, prey.pos, stats.speed * dt)
       pushOutOfObstacles(creature.pos, state.map)
     } else if (creature.cooldown === 0) {
       prey.hp -= stats.damage

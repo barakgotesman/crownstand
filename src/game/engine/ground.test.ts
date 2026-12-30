@@ -12,6 +12,8 @@ function emptyArena(): GameState {
   const state = createMatch({ seed: 4, playerClass: 'shieldman', biome: 'kingsmead' })
   state.map.obstacles = []
   state.map.patches = []
+  state.map.water = []
+  state.map.bridges = []
   state.map.landmark = { ...state.map.landmark, pos: { x: 500, z: 500 } }
   state.chests = []
   state.coins = []

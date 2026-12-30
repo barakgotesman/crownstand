@@ -16,6 +16,11 @@ function duel(): GameState {
   state.chests = []
   state.coins = []
   state.creatures = []
+  // An empty arena: a duel is about combat, not about walking around the terrain.
+  state.map.obstacles = []
+  state.map.water = []
+  state.map.bridges = []
+  state.map.landmark = { ...state.map.landmark, pos: { x: 500, z: 500 } }
   for (const warband of state.warbands) {
     if (warband.id > 1) {
       warband.units = []

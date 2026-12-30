@@ -1,6 +1,7 @@
 import { statsFor } from '../config/classes'
 import { MATCH } from '../config/match'
 import { groundSpeedFactor, pushOutOfObstacles } from './ground'
+import { reachableSlot, stepAround } from './navigation'
 import { nearestEnemy } from './targeting'
 import type { Command, GameState, Warband } from './types'
 import { formationSlot } from './units'
@@ -48,16 +49,17 @@ export function moveLeader(state: GameState, warband: Warband, command: Command,
 export function updateFormation(state: GameState, warband: Warband, dt: number): void {
   const count = warband.units.length
   warband.units.forEach((unit, index) => {
-    const slot = formationSlot(index, count, warband.leader)
+    // A slot across a river from the leader would strand its unit, so slots stay on the leader's side.
+    const slot = reachableSlot(state.map, warband.leader, formationSlot(index, count, warband.leader))
     if (warband.moving) {
-      stepToward(unit.pos, slot, MATCH.formationSpeed * dt)
+      stepAround(state.map, unit.pos, slot, MATCH.formationSpeed * dt)
       pushOutOfObstacles(unit.pos, state.map)
       return
     }
     const { range } = statsFor(unit.classId, warband.ranks[unit.classId], unit.knight)
     const target = nearestEnemy(state, warband.id, unit.pos, range + MATCH.lungeLeash)
     if (!target) {
-      stepToward(unit.pos, slot, MATCH.formationSpeed * dt)
+      stepAround(state.map, unit.pos, slot, MATCH.formationSpeed * dt)
       pushOutOfObstacles(unit.pos, state.map)
       return
     }
