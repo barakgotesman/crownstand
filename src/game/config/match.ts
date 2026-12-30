@@ -29,6 +29,8 @@ export const MATCH = {
   chestBasePrice: 3,
   chestPricePerUnit: 2,
   chestNewUnitChance: 0.55,
+  /** How much likelier a chest's new unit is to be a class the warband already has, so three of a kind (Knighting) can happen. 1 means every class is equally likely. */
+  ownedClassWeight: 8,
   /** Units of one class that merge into a Knight. */
   knightingCount: 3,
 

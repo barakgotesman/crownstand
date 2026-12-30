@@ -24,7 +24,7 @@ export const MAP = {
   chestOuter: 0.48,
   /** How far a chest cluster may stray from its evenly spaced direction, in radians. */
   chestSectorJitter: 0.3,
-  chestsPerCluster: 3,
+  chestsPerCluster: 5,
   chestClusterRadius: 2.5,
   impsPerDen: 3,
   denRadius: 2,

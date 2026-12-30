@@ -1,4 +1,4 @@
-import { CLASS_IDS } from '../config/classes'
+import { CLASS_IDS, type ClassId } from '../config/classes'
 import { MATCH } from '../config/match'
 import type { ChestResult, GameState, Warband } from './types'
 import { applyKnighting, hasRoom, makeUnit, rankUp, rankableClasses } from './units'
@@ -19,6 +19,23 @@ export function chestPrice(unitCount: number): number {
  */
 export function chestHasUse(warband: Warband): boolean {
   return hasRoom(warband) || rankableClasses(warband).length > 0
+}
+
+/**
+ * Picks the class of a chest's new unit. Classes the warband already has are likelier, so that
+ * three of a kind, and with it Knighting, happens in a normal match instead of almost never.
+ * @param state - Match state (its seeded random source decides).
+ * @param warband - The warband opening the chest.
+ * @returns The class of the new unit.
+ */
+export function pickNewUnitClass(state: GameState, warband: Warband): ClassId {
+  const weight = (id: ClassId): number => (warband.units.some((u) => u.classId === id && !u.knight) ? MATCH.ownedClassWeight : 1)
+  let roll = state.rng.next() * CLASS_IDS.reduce((sum, id) => sum + weight(id), 0)
+  for (const id of CLASS_IDS) {
+    roll -= weight(id)
+    if (roll < 0) return id
+  }
+  return CLASS_IDS[CLASS_IDS.length - 1] ?? 'shieldman'
 }
 
 /**
@@ -55,7 +72,7 @@ export function tryOpenChest(state: GameState, warband: Warband): boolean {
   state.chests.splice(chestIndex, 1)
 
   if (result === 'unit') {
-    const classId = state.rng.pick(CLASS_IDS)
+    const classId = pickNewUnitClass(state, warband)
     warband.units.push(makeUnit(state, warband, classId, false, warband.leader))
     state.events.push({ type: 'chestOpened', warbandId: warband.id, chestId: chest.id, result, classId, at: { ...chest.pos } })
     applyKnighting(state, warband)
