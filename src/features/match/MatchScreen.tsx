@@ -14,6 +14,7 @@ import { PauseScreen } from './PauseScreen'
 import { dprRange } from '@/features/settings/settingsLogic'
 import { useReducedMotion, useSettingsStore } from '@/features/settings/settingsStore'
 import { SteeringPad } from './SteeringPad'
+import { Vignette } from './Vignette'
 import { Toasts, useToasts } from './Toasts'
 import { useMatchFeedback } from './useMatchFeedback'
 
@@ -85,6 +86,7 @@ function Match({ onRestart }: { onRestart: () => void }) {
         <Arena controller={controller} onEvents={feedback} />
         <EdgeArrows controller={controller} />
       </Canvas>
+      <Vignette />
       <EdgeArrowsLayer />
       <SteeringPad controller={controller} />
       <Hud snapshot={snapshot} controller={controller} onLeave={leave} onPause={() => setMenuOpen(true)} />
