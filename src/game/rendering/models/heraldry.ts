@@ -22,11 +22,6 @@ export function buildBase(): BufferGeometry {
   ])
 }
 
-/** Thin rim around the base. It takes the warband color; the player's is white and a little wider. */
-export function buildRing(): BufferGeometry {
-  return merge([cyl(1.0, 1.08, 0.07, 14, C.linen, { at: [0, BASE_HEIGHT, 0] })])
-}
-
 /**
  * Banner cloth of one of five shapes, hanging from the pole top toward +x. It takes the warband color.
  * @param shape - Shape index, 0 to 4: pennant, swallowtail, square, three-tail and shield.

@@ -7,6 +7,7 @@ import { EffectsRig } from '@/game/rendering/effectsRig'
 import { MapRig } from '@/game/rendering/mapRig'
 import { BIOME_LOOK, UI_COLORS } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
+import { WarbandRings } from '@/game/rendering/warbandRing'
 import type { GameEvent, Warband } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
 import { PLAYER_ID, type MatchController } from './matchController'
@@ -39,6 +40,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const units = useMemo(() => new UnitRig(), [])
   const world = useMemo(() => new MapRig(controller.state.map), [controller])
   const props = useMemo(() => new PropRig(), [])
+  const rings = useMemo(() => new WarbandRings(), [])
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const rig = useRef<CameraState | null>(null)
@@ -62,8 +64,9 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       props.dispose()
       effects.dispose()
       world.dispose()
+      rings.dispose()
     },
-    [units, props, effects, world],
+    [units, props, effects, world, rings],
   )
 
   useFrame(({ camera: view }, delta) => {
@@ -77,6 +80,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
 
     const { state, alpha } = controller
     units.draw(state, alpha, delta)
+    rings.draw(state, delta, state.time)
     props.draw(state, alpha, delta)
     effects.update(delta)
 
@@ -132,6 +136,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       </mesh>
 
       <primitive object={world.group} />
+      <primitive object={rings.group} />
       <primitive object={units.group} />
       <primitive object={props.group} />
       <primitive object={effects.group} />

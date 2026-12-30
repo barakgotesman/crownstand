@@ -24,12 +24,11 @@ import {
   buildEmblem,
   buildMantle,
   buildPauldron,
-  buildRing,
   buildStud,
 } from './models/heraldry'
 import type { Vec3 } from './models/kit'
 import type { ModelPart, UnitModel } from './models/types'
-import { PLAYER_RING_COLOR, WARBAND_COLORS } from '@/styles/tokens'
+import { WARBAND_COLORS } from '@/styles/tokens'
 import { aboutPivot, aboutPivotSquashed } from './pivot'
 import { ATTACK_DURATION, NOT_STOPPED, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
 
@@ -69,8 +68,6 @@ const STUDS_PER_RANK = 3
 /** Rank at which a unit gains a gold shoulder plate. */
 const PAULDRON_RANK = 3
 const STUD_RADIUS = 0.8
-/** The player's base ring is a little wider and white, so their own units stand out. */
-const PLAYER_RING_SCALE = 1.12
 
 const PART_NAMES = ['torso', 'head', 'weapon', 'offhand', 'legL', 'legR'] as const
 type PartKey = (typeof PART_NAMES)[number]
@@ -167,7 +164,6 @@ export class UnitRig {
   private readonly geometries: BufferGeometry[] = []
   private readonly classes = {} as Record<ClassId, ClassMeshes>
   private readonly base: InstancedMesh
-  private readonly ring: InstancedMesh
   private readonly studs: InstancedMesh
   private readonly pauldrons: InstancedMesh
   private readonly crowns: InstancedMesh
@@ -197,7 +193,6 @@ export class UnitRig {
       }
     }
     this.base = this.mesh(buildBase())
-    this.ring = this.mesh(buildRing())
     this.studs = this.mesh(buildStud(), UNIT_CAPACITY * STUDS_PER_RANK * 2)
     this.pauldrons = this.mesh(buildPauldron())
     this.crowns = this.mesh(buildCrown())
@@ -301,7 +296,6 @@ export class UnitRig {
     this.drawn.studs = tally.studs
     this.drawn.pauldrons = tally.pauldrons
     commit(this.base, tally.bases)
-    commit(this.ring, tally.bases)
     commit(this.studs, tally.studs)
     commit(this.pauldrons, tally.pauldrons)
     commit(this.crowns, tally.crowns)
@@ -414,7 +408,8 @@ export class UnitRig {
   }
 
   /**
-   * Draws the wooden base with its team ring, banner and rank studs. The banner's shape and
+   * Draws the wooden base with its banner and rank studs. The team circle on the floor is one
+   * per warband, drawn by `WarbandRings`, not one per figure. The banner's shape and
    * emblem come from the warband, so teams differ by more than color.
    */
   private drawBase(unit: Unit, warband: Warband, x: number, z: number, size: number, color: string, tally: Tally): void {
@@ -422,10 +417,6 @@ export class UnitRig {
     const slot = tally.bases++
     this.base.setMatrixAt(slot, baseMatrix)
 
-    const wide = warband.isPlayer ? PLAYER_RING_SCALE : 1
-    matrix.compose(position.set(x, 0, z), noTurn, scale.set(size * wide, size, size * wide))
-    this.ring.setMatrixAt(slot, matrix)
-    this.ring.setColorAt(slot, tint.set(warband.isPlayer ? PLAYER_RING_COLOR : color))
 
     const [poleX, , poleZ] = BANNER_AT
     aboutPivot(posed, [poleX, 0, poleZ], noShift, 0, Math.sin(context.t * 3) * 0.3, 0)
