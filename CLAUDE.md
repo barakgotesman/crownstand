@@ -220,7 +220,7 @@ The screen is wide and short, so keep the middle clear and use the corners.
 - **Edges:** arrows toward nearby warbands and toward safety when outside the circle.
 - **Left side:** an invisible floating joystick: wherever the left thumb lands becomes the center and dragging steers. Nothing is drawn, because touching the screen to move is obvious.
 - **Bottom-right corner, within right-thumb reach:** March and Relic buttons.
-- **Bottom center:** compact warband strip with class icon, count and health. It must not cover the warband.
+- **No per-unit cards.** Rank is read from the models (studs, shoulder plate, Knight regalia). Health bars float above units: the player's own only once they are hurt, enemies only when the player is close to them.
 
 ### Feedback the player must always get
 

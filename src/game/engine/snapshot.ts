@@ -1,16 +1,6 @@
-import { CLASS_IDS, type ClassId } from '../config/classes'
 import { TIDE } from '../config/match'
 import { chestPrice } from './chests'
 import type { GameState } from './types'
-
-export interface ClassSummary {
-  classId: ClassId
-  count: number
-  knights: number
-  rank: number
-  /** Average health of the class, 0 to 1. */
-  health: number
-}
 
 /** The small, cheap-to-copy view of a match the HUD reads a few times per second. */
 export interface HudSnapshot {
@@ -24,7 +14,6 @@ export interface HudSnapshot {
   march: number
   routed: boolean
   placement: number
-  classes: ClassSummary[]
 }
 
 /**
@@ -36,19 +25,6 @@ export function hudSnapshot(state: GameState, warbandId: number): HudSnapshot {
   const warband = state.warbands.find((w) => w.id === warbandId)
   if (!warband) throw new Error(`No warband ${warbandId}`)
 
-  const classes: ClassSummary[] = []
-  for (const classId of CLASS_IDS) {
-    const units = warband.units.filter((u) => u.classId === classId)
-    if (units.length === 0) continue
-    classes.push({
-      classId,
-      count: units.length,
-      knights: units.filter((u) => u.knight).length,
-      rank: warband.ranks[classId],
-      health: units.reduce((sum, u) => sum + u.hp / u.maxHp, 0) / units.length,
-    })
-  }
-
   return {
     time: state.time,
     warbandsLeft: state.warbands.filter((w) => !w.routed).length,
@@ -59,6 +35,5 @@ export function hudSnapshot(state: GameState, warbandId: number): HudSnapshot {
     march: warband.march,
     routed: warband.routed,
     placement: warband.placement,
-    classes,
   }
 }

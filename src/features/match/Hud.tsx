@@ -1,5 +1,5 @@
 import type { HudSnapshot } from '@/game/engine/snapshot'
-import { t, type TextKey } from '@/i18n'
+import { t } from '@/i18n'
 import type { MatchController } from './matchController'
 
 interface HudProps {
@@ -54,25 +54,7 @@ export function Hud({ snapshot, controller, onLeave }: HudProps) {
         <p className="relative self-center rounded-lg bg-fire px-4 py-2 font-heading font-bold text-wood">{t('hud.burning')}</p>
       )}
 
-      <div className="relative flex items-end justify-between gap-2">
-        <ul className="mx-auto flex flex-wrap justify-center gap-1.5" aria-label="Warband">
-          {snapshot.classes.map((c) => (
-            <li key={c.classId} className="w-[4.75rem] rounded-chip border-2 border-line bg-panel/90 p-1.5 text-[11px]">
-              <div className="flex justify-between">
-                <span>{t(`class.${c.classId}` as TextKey)}</span>
-                <b>
-                  {c.knights > 0 ? '♛' : ''}×{c.count}
-                </b>
-              </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/20">
-                <div className="h-full bg-safe" style={{ width: `${Math.round(c.health * 100)}%` }} />
-              </div>
-              <div className="mt-1 opacity-70">
-                {t('hud.rank')} {c.rank}
-              </div>
-            </li>
-          ))}
-        </ul>
+      <div className="relative flex items-end justify-end gap-2">
         <button
           className="pointer-events-auto h-20 w-20 shrink-0 self-end touch-none rounded-full border-[3px] border-seal-edge bg-seal font-heading font-extrabold text-seal-text shadow-[0_4px_0_var(--ui-seal-edge)] transition-[transform,box-shadow] duration-(--motion-press) select-none active:translate-y-[3px] active:shadow-[0_1px_0_var(--ui-seal-edge)]"
           style={{ opacity: 0.45 + 0.55 * snapshot.march }}

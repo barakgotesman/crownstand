@@ -4,6 +4,7 @@ import { MathUtils, PerspectiveCamera, type Mesh } from 'three'
 import { MATCH } from '@/game/config/match'
 import { CAMERA, cameraPose, initCamera, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { EffectsRig } from '@/game/rendering/effectsRig'
+import { HealthBars } from '@/game/rendering/healthBars'
 import { MapRig } from '@/game/rendering/mapRig'
 import { BIOME_LOOK, UI_COLORS } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
@@ -42,6 +43,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const world = useMemo(() => new MapRig(controller.state.map), [controller])
   const props = useMemo(() => new PropRig(), [])
   const rings = useMemo(() => new WarbandRings(), [])
+  const bars = useMemo(() => new HealthBars(), [])
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const rig = useRef<CameraState | null>(null)
@@ -66,8 +68,9 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       effects.dispose()
       world.dispose()
       rings.dispose()
+      bars.dispose()
     },
-    [units, props, effects, world, rings],
+    [units, props, effects, world, rings, bars],
   )
 
   useFrame(({ camera: view }, delta) => {
@@ -83,6 +86,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     const { state, alpha } = controller
     units.draw(state, alpha, delta)
     rings.draw(state, delta, state.time)
+    bars.draw(state, alpha, view.quaternion)
     props.draw(state, alpha, delta)
     effects.update(delta)
 
@@ -140,6 +144,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       <primitive object={world.group} />
       <primitive object={rings.group} />
       <primitive object={units.group} />
+      <primitive object={bars.group} />
       <primitive object={props.group} />
       <primitive object={effects.group} />
       <ChestLabels controller={controller} />

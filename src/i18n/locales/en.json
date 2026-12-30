@@ -28,7 +28,6 @@
   "hud.march": "March",
   "hud.leave": "Leave",
   "hud.burning": "Get to safe ground!",
-  "hud.rank": "Rank",
   "rotate.prompt": "Turn your device sideways",
   "rotate.hint": "Crownstand is played in landscape.",
   "hud.hint": "Drag to move. Stand still to fight.",
@@ -85,10 +84,10 @@
   "install.button": "Install game",
   "common.back": "Back",
   "maps.surprise": "Surprise me",
-  "chest.opening": "Opening...",
-  "chest.short": "Short by",
-  "chest.full": "Warband full",
   "toast.unit": "{unit} joined your warband",
   "toast.rank": "{unit} upgraded to rank {rank}",
-  "toast.knighted": "{knight}! Three units joined into one"
+  "toast.knighted": "{knight}! Three units joined into one",
+  "chest.opening": "Opening...",
+  "chest.short": "Short by",
+  "chest.full": "Warband full"
 }
