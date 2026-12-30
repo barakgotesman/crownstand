@@ -32,7 +32,7 @@ export function MatchScreen() {
 
   // The match waits while the player is asked to turn the phone sideways.
   useEffect(() => {
-    controller.setPaused(portraitPhone)
+    controller.setPaused('rotate', portraitPhone)
   }, [controller, portraitPhone])
 
   useEffect(() => {

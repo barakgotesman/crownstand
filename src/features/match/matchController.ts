@@ -25,6 +25,9 @@ export interface MatchResult {
   warbandsRouted: number
 }
 
+/** Why the simulation may stand still. Any one of them is enough to hold it, and each is released on its own. */
+export type PauseReason = 'intro' | 'menu' | 'rotate'
+
 /** The player is always warband 0 in a match that has a player. */
 export const PLAYER_ID = 0
 
@@ -40,8 +43,8 @@ export class MatchController {
   private readonly input: PlayerInput = { move: { x: 0, z: 0 }, march: false }
   /** How far we are between the previous and the current step (0 to 1), for interpolation. */
   alpha = 0
-  /** While true the simulation stands still. */
-  private paused = false
+  /** The reasons the simulation is standing still right now. */
+  private readonly pauses = new Set<PauseReason>()
 
   private readonly bots: Bots
   private accumulator = 0
@@ -68,7 +71,7 @@ export class MatchController {
    */
   advance(frameSeconds: number): GameEvent[] {
     const events: GameEvent[] = []
-    if (this.paused) return events
+    if (this.isPaused) return events
     this.accumulator += Math.min(frameSeconds, MAX_FRAME)
     while (this.accumulator >= MATCH.dt && !this.isOver) {
       const commands = this.bots.think(this.state)
@@ -90,9 +93,20 @@ export class MatchController {
     this.input.move = { x, z }
   }
 
-  /** Freezes or resumes the simulation, for example while the phone is turned upright. */
-  setPaused(paused: boolean): void {
-    this.paused = paused
+  /** True while any reason holds the simulation still. */
+  get isPaused(): boolean {
+    return this.pauses.size > 0
+  }
+
+  /**
+   * Holds or releases the simulation for one reason. Reasons add up: a match stays paused until the
+   * intro is over, the pause menu is closed and the phone is turned sideways, whatever order they come in.
+   * @param reason - What is asking for the pause.
+   * @param paused - True to hold the simulation, false to release this reason.
+   */
+  setPaused(reason: PauseReason, paused: boolean): void {
+    if (paused) this.pauses.add(reason)
+    else this.pauses.delete(reason)
   }
 
   /** Turns the player's March (speed burst) on or off. */
