@@ -1,5 +1,6 @@
 import { Color, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry } from 'three'
 import type { GameEvent, Vec2 } from '../engine/types'
+import { UI_COLORS } from '@/styles/tokens'
 import { buildArrow, buildFlask, buildSpark } from './models/props'
 
 /** Most live effects of each kind; further ones are dropped, since they are only decoration. */
@@ -25,7 +26,9 @@ const FLASK_FLIGHT = 0.55
 const SPARK_LIFE = 0.2
 const MOTE_LIFE = 0.5
 
-const COLORS = { hit: '#ffe08a', splash: '#ff7a2e', heal: '#7bd88f' } as const
+const COLORS = { hit: '#ffe08a', splash: '#ff7a2e', heal: '#7bd88f', coin: UI_COLORS.gold } as const
+/** Gold sparks that fly out of an opened chest, and how far and how long they travel. */
+const CHEST_BURST = { count: 8, reach: 2.8, life: 0.6 } as const
 
 const matrix = new Matrix4()
 const position = new Vector3()
@@ -73,6 +76,8 @@ export class EffectsRig {
     for (const event of events) {
       if (event.type === 'heal') {
         this.add({ kind: 'spark', from: event.from, to: event.to, age: 0, life: MOTE_LIFE, size: 0.7, color: COLORS.heal })
+      } else if (event.type === 'chestOpened') {
+        this.burst(event.at)
       } else if (event.type === 'attack' && event.classId === 'longbowman') {
         this.add({ kind: 'arrow', from: event.from, to: event.to, age: 0, life: ARROW_FLIGHT, size: 1, color: COLORS.hit })
         this.add({ kind: 'spark', from: event.to, to: event.to, age: -ARROW_FLIGHT, life: SPARK_LIFE, size: 0.9, color: COLORS.hit })
@@ -82,6 +87,16 @@ export class EffectsRig {
       } else if (event.type === 'attack') {
         this.add({ kind: 'spark', from: event.to, to: event.to, age: 0, life: SPARK_LIFE, size: 1, color: COLORS.hit })
       }
+    }
+  }
+
+  /** A flash where a chest burst open and gold sparks flying out of it in every direction. */
+  private burst(at: Vec2): void {
+    this.add({ kind: 'spark', from: at, to: at, age: 0, life: SPARK_LIFE * 2, size: 2.2, color: COLORS.coin })
+    for (let i = 0; i < CHEST_BURST.count; i++) {
+      const angle = (i / CHEST_BURST.count) * Math.PI * 2
+      const to = { x: at.x + Math.cos(angle) * CHEST_BURST.reach, z: at.z + Math.sin(angle) * CHEST_BURST.reach }
+      this.add({ kind: 'spark', from: at, to, age: 0, life: CHEST_BURST.life, size: 0.8, color: COLORS.coin })
     }
   }
 

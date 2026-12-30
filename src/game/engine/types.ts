@@ -81,7 +81,7 @@ export type ChestResult = 'unit' | 'rank'
 
 /** Things that happened during a step. Rendering, audio, haptics and UI react to them. */
 export type GameEvent =
-  | { type: 'chestOpened'; warbandId: number; chestId: number; result: ChestResult; classId: ClassId }
+  | { type: 'chestOpened'; warbandId: number; chestId: number; result: ChestResult; classId: ClassId; at: Vec2 }
   | { type: 'knighted'; warbandId: number; classId: ClassId }
   | { type: 'attack'; warbandId: number | null; classId: ClassId | CreatureKind; from: Vec2; to: Vec2 }
   | { type: 'heal'; warbandId: number; from: Vec2; to: Vec2 }

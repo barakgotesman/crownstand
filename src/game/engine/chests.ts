@@ -13,6 +13,15 @@ export function chestPrice(unitCount: number): number {
 }
 
 /**
+ * Whether a chest could give this warband anything: room for a new unit, or a class to upgrade.
+ * A full warband with nothing to rank up keeps its coin, so the view says so plainly.
+ * @param warband - Warband to check.
+ */
+export function chestHasUse(warband: Warband): boolean {
+  return hasRoom(warband) || rankableClasses(warband).length > 0
+}
+
+/**
  * Opens the nearest chest in reach if the warband can pay for it. The contents are random:
  * a new unit, or a higher rank for a class already in the warband.
  * @param state - Match state.
@@ -48,12 +57,12 @@ export function tryOpenChest(state: GameState, warband: Warband): boolean {
   if (result === 'unit') {
     const classId = state.rng.pick(CLASS_IDS)
     warband.units.push(makeUnit(state, warband, classId, false, warband.leader))
-    state.events.push({ type: 'chestOpened', warbandId: warband.id, chestId: chest.id, result, classId })
+    state.events.push({ type: 'chestOpened', warbandId: warband.id, chestId: chest.id, result, classId, at: { ...chest.pos } })
     applyKnighting(state, warband)
   } else {
     const classId = state.rng.pick(rankable)
     rankUp(warband, classId)
-    state.events.push({ type: 'chestOpened', warbandId: warband.id, chestId: chest.id, result, classId })
+    state.events.push({ type: 'chestOpened', warbandId: warband.id, chestId: chest.id, result, classId, at: { ...chest.pos } })
   }
   return true
 }

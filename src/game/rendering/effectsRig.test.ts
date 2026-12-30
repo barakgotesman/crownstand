@@ -84,3 +84,15 @@ describe('falling units', () => {
     rig.dispose()
   })
 })
+
+describe('chest burst', () => {
+  it('flashes and sends gold sparks flying out when a chest opens, then fades', () => {
+    const rig = new EffectsRig()
+    rig.spawn([{ type: 'chestOpened', warbandId: 0, chestId: 1, result: 'unit', classId: 'peddler', at: { x: 3, z: 4 } }])
+    rig.update(0.05)
+    expect(counts(rig)[2]).toBeGreaterThanOrEqual(8)
+    rig.update(1)
+    expect(counts(rig)).toEqual([0, 0, 0])
+    rig.dispose()
+  })
+})

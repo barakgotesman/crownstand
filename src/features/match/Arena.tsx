@@ -10,6 +10,7 @@ import { PropRig } from '@/game/rendering/propRig'
 import { WarbandRings } from '@/game/rendering/warbandRing'
 import type { GameEvent, Warband } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
+import { ChestLabels } from './ChestPriceLabels'
 import { PLAYER_ID, type MatchController } from './matchController'
 
 /** Seconds the camera stays widened after the last blow near the warband. */
@@ -73,6 +74,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     const events = controller.advance(delta)
     onEvents?.(events)
     units.observe(events)
+    props.observe(events)
     const near = focusOf(controller.state.warbands)?.leader
     if (near && events.some((e) => e.type === 'attack' && Math.hypot(e.to.x - near.x, e.to.z - near.z) < FIGHT_RADIUS)) fightLeft.current = FIGHT_HOLD
     fightLeft.current = Math.max(0, fightLeft.current - delta)
@@ -140,6 +142,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       <primitive object={units.group} />
       <primitive object={props.group} />
       <primitive object={effects.group} />
+      <ChestLabels controller={controller} />
     </>
   )
 }

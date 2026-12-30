@@ -84,5 +84,8 @@
   "class.peddler.knightEffect": "Pulls coin in from afar.",
   "install.button": "Install game",
   "common.back": "Back",
-  "maps.surprise": "Surprise me"
+  "maps.surprise": "Surprise me",
+  "chest.opening": "Opening...",
+  "chest.short": "Short by",
+  "chest.full": "Warband full"
 }
