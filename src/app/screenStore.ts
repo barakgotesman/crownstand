@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type Screen = 'title' | 'setup' | 'match' | 'result'
+export type Screen = 'title' | 'units' | 'maps' | 'match' | 'result'
 
 interface ScreenState {
   screen: Screen

@@ -1,0 +1,56 @@
+import { Canvas, useFrame } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import type { BiomeId } from '@/game/config/biomes'
+import { generateMap, pickBiome } from '@/game/mapgen'
+import { MapRig } from '@/game/rendering/mapRig'
+import { BIOME_LOOK } from '@/styles/tokens'
+
+/** Seconds one lap of the drift takes; slow enough to feel like a held breath. */
+const LAP_SECONDS = 150
+const CAMERA_HEIGHT = 15
+const CAMERA_RADIUS = 30
+
+interface SceneProps {
+  biome: BiomeId
+  seed: number
+}
+
+/** The battlefield and the camera that drifts around its landmark. */
+function Battlefield({ biome, seed }: SceneProps) {
+  const rig = useMemo(() => new MapRig(generateMap(seed, biome)), [seed, biome])
+  const look = BIOME_LOOK[biome]
+  useEffect(() => () => rig.dispose(), [rig])
+
+  useFrame(({ camera, clock }) => {
+    const angle = (clock.elapsedTime / LAP_SECONDS) * Math.PI * 2
+    camera.position.set(Math.sin(angle) * CAMERA_RADIUS, CAMERA_HEIGHT + Math.sin(angle * 2) * 1.5, Math.cos(angle) * CAMERA_RADIUS)
+    camera.lookAt(0, 2.5, 0)
+  })
+
+  return (
+    <>
+      <color attach="background" args={[look.fog]} />
+      <fog attach="fog" args={[look.fog, 35, 85]} />
+      <ambientLight intensity={0.9} />
+      <directionalLight position={[20, 40, 10]} intensity={1.6} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[42, 48]} />
+        <meshStandardMaterial color={look.ground} flatShading />
+      </mesh>
+      <primitive object={rig.group} />
+    </>
+  )
+}
+
+/**
+ * Living backdrop for the main menu: a slow camera drift over a generated map. It renders at
+ * a low pixel ratio and is loaded on demand, so the menu itself appears first.
+ * @param props - The biome to show, and the seed that fixes the map.
+ */
+export default function TitleScene({ biome, seed }: { biome: BiomeId | null; seed: number }) {
+  return (
+    <Canvas dpr={1} camera={{ fov: 45, near: 0.5, far: 200 }} aria-hidden>
+      <Battlefield biome={biome ?? pickBiome(seed)} seed={seed} />
+    </Canvas>
+  )
+}

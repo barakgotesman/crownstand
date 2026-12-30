@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
+import { MapsScreen } from '@/features/maps/MapsScreen'
 import { ResultScreen } from '@/features/result/ResultScreen'
-import { SetupScreen } from '@/features/setup/SetupScreen'
 import { TitleScreen } from '@/features/title/TitleScreen'
+import { UnitsScreen } from '@/features/units/UnitsScreen'
 import { RotatePrompt } from '@/components/RotatePrompt'
 import { useScreenStore } from './screenStore'
 import { usePortraitPhone } from './usePortraitPhone'
@@ -15,8 +16,10 @@ function CurrentScreen() {
   switch (screen) {
     case 'title':
       return <TitleScreen />
-    case 'setup':
-      return <SetupScreen />
+    case 'units':
+      return <UnitsScreen />
+    case 'maps':
+      return <MapsScreen />
     case 'match':
       return (
         <Suspense fallback={null}>
