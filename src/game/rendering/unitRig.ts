@@ -30,8 +30,8 @@ import {
 import type { Vec3 } from './models/kit'
 import type { ModelPart, UnitModel } from './models/types'
 import { PLAYER_RING_COLOR, WARBAND_COLORS } from '@/styles/tokens'
-import { aboutPivot } from './pivot'
-import { ATTACK_DURATION, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
+import { aboutPivot, aboutPivotSquashed } from './pivot'
+import { ATTACK_DURATION, NOT_STOPPED, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
 
 /** Most units the engine allows on the field at once. */
 export const UNIT_CAPACITY = 96
@@ -47,10 +47,23 @@ const CLASS_CAPACITY = UNIT_CAPACITY + GHOST_LIMIT
 const KNIGHT_SCALE = 1.4
 /** How quickly a unit turns toward where it walks; higher is snappier. */
 const TURN_RATE = 12
-/** Waist height the whole figure leans around. */
-const WAIST: Vec3 = [0, 0.4, 0]
+/** Point the whole figure leans, twists and squashes around: low, near the feet, so the base stays put. */
+const WAIST: Vec3 = [0, 0.3, 0]
 /** Speed in units per second above which a unit counts as walking. */
 const WALK_SPEED = 0.6
+/** How fast the measured speed is smoothed, so a unit that hesitates for a step does not flicker. */
+const SPEED_SMOOTHING = 12
+/** How fast the walk blend eases in when a unit sets off and out when it stops. */
+const WALK_EASE_IN = 10
+const WALK_EASE_OUT = 7
+const MARCH_EASE = 8
+/** Radians of stride per unit of speed, and the slowest and fastest strides. Marching raises the top end. */
+const CADENCE_PER_SPEED = 3.5
+const CADENCE_MIN = 6
+const CADENCE_MAX = 14
+const CADENCE_MARCH_BONUS = 6
+/** The landing bounce only plays if the unit had reached this much of a full walk. */
+const LANDING_MIN_WALK = 0.6
 /** Gold studs on the base rim: this many for every rank above 1. */
 const STUDS_PER_RANK = 3
 /** Rank at which a unit gains a gold shoulder plate. */
@@ -59,7 +72,7 @@ const STUD_RADIUS = 0.8
 /** The player's base ring is a little wider and white, so their own units stand out. */
 const PLAYER_RING_SCALE = 1.12
 
-const PART_NAMES = ['torso', 'head', 'weapon', 'offhand'] as const
+const PART_NAMES = ['torso', 'head', 'weapon', 'offhand', 'legL', 'legR'] as const
 type PartKey = (typeof PART_NAMES)[number]
 
 /** A unit that has just fallen, shown tipping over like a toy figure before it vanishes. */
@@ -71,6 +84,18 @@ interface Ghost {
   heading: number
   color: string
   age: number
+}
+
+/** Smoothed animation state of one unit: how it is walking now, and where in the stride it is. */
+interface UnitAnim {
+  /** Speed in units per second, smoothed over a few frames. */
+  speed: number
+  walk: number
+  march: number
+  phase: number
+  stopped: number
+  /** Whether the unit was walking last frame, to notice the moment it stops. */
+  walking: boolean
 }
 
 /** The instanced meshes that draw one part for every unit of a class. */
@@ -110,10 +135,10 @@ const scale = new Vector3()
 const turn = new Quaternion()
 const noTurn = new Quaternion()
 const UP = new Vector3(0, 1, 0)
-const motion: Motion = { y: 0, z: 0, rx: 0, rz: 0 }
+const motion: Motion = { y: 0, z: 0, rx: 0, ry: 0, rz: 0, sy: 1 }
 const pose: Pose = { y: 0, z: 0, rx: 0, rz: 0, ry: 0 }
 const noShift = { y: 0, z: 0 }
-const context: PoseContext = { t: 0, moving: false, marching: false, attack: -1 }
+const context: PoseContext = { t: 0, walk: 0, march: 0, phase: 0, stopped: NOT_STOPPED, attack: -1 }
 
 /** Marks an instanced mesh as changed and sets how many instances to draw. */
 function commit(mesh: InstancedMesh, count: number): void {
@@ -149,6 +174,7 @@ export class UnitRig {
   private readonly cloths: InstancedMesh[]
   private readonly emblems: InstancedMesh[]
   private readonly headings = new Map<number, number>()
+  private readonly anims = new Map<number, UnitAnim>()
   private ghosts: Ghost[] = []
 
   constructor() {
@@ -163,6 +189,8 @@ export class UnitRig {
           head: this.part(model.parts.head),
           weapon: this.part(model.parts.weapon),
           offhand: this.part(model.parts.offhand),
+          legL: this.part(model.parts.legL),
+          legR: this.part(model.parts.legR),
         },
         gear: this.part(model.knight),
         mantle: this.part({ solid: mantle.clasp, team: mantle.cloth, pivot: model.parts.torso.pivot }),
@@ -247,7 +275,7 @@ export class UnitRig {
         const x = MathUtils.lerp(unit.prev.x, unit.pos.x, alpha)
         const z = MathUtils.lerp(unit.prev.z, unit.pos.z, alpha)
         const size = unit.knight ? KNIGHT_SCALE : 1
-        this.describe(state, alpha, warband, unit)
+        this.describe(state, alpha, warband, unit, delta)
         const root = rootMatrix.compose(
           position.set(x, BASE_HEIGHT * size, z),
           turn.setFromAxisAngle(UP, this.headingOf(unit, delta)),
@@ -280,16 +308,49 @@ export class UnitRig {
     this.cloths.forEach((mesh, i) => commit(mesh, tally.cloths[i] ?? 0))
     this.emblems.forEach((mesh, i) => commit(mesh, tally.emblems[i] ?? 0))
     for (const id of this.headings.keys()) if (!seen.has(id)) this.headings.delete(id)
+    for (const id of this.anims.keys()) if (!seen.has(id)) this.anims.delete(id)
   }
 
-  /** Fills the shared pose context: how fast the unit walks and how far into an attack it is. */
-  private describe(state: GameState, alpha: number, warband: Warband, unit: Unit): void {
-    const speed = Math.hypot(unit.pos.x - unit.prev.x, unit.pos.z - unit.prev.z) / MATCH.dt
+  /** The unit's smoothed animation state, created the first time it is seen. */
+  private animOf(unit: Unit): UnitAnim {
+    let anim = this.anims.get(unit.id)
+    if (!anim) {
+      // Start each unit at a different point in its stride so a crowd does not step in unison.
+      anim = { speed: 0, walk: 0, march: 0, phase: (unit.id * 0.9) % (Math.PI * 2), stopped: NOT_STOPPED, walking: false }
+      this.anims.set(unit.id, anim)
+    }
+    return anim
+  }
+
+  /**
+   * Fills the shared pose context. The walk and march amounts ease in and out instead of snapping,
+   * the stride advances with the distance walked, and a unit that stops after a real walk gets a
+   * short landing bounce. Standing, the attack progress comes from the unit's cooldown.
+   */
+  private describe(state: GameState, alpha: number, warband: Warband, unit: Unit, delta: number): void {
+    const anim = this.animOf(unit)
+    const stepSpeed = Math.hypot(unit.pos.x - unit.prev.x, unit.pos.z - unit.prev.z) / MATCH.dt
+    anim.speed += (stepSpeed - anim.speed) * (1 - Math.exp(-delta * SPEED_SMOOTHING))
+    const moving = anim.speed > WALK_SPEED
+    const marching = moving && warband.marching
+    anim.walk += ((moving ? 1 : 0) - anim.walk) * (1 - Math.exp(-delta * (moving ? WALK_EASE_IN : WALK_EASE_OUT)))
+    anim.march += ((marching ? 1 : 0) - anim.march) * (1 - Math.exp(-delta * MARCH_EASE))
+    if (anim.walk > 0.02) {
+      const cadence = MathUtils.clamp(anim.speed * CADENCE_PER_SPEED, CADENCE_MIN, CADENCE_MAX + CADENCE_MARCH_BONUS * anim.march)
+      anim.phase = (anim.phase + cadence * delta) % (Math.PI * 2)
+    }
+    if (moving) anim.stopped = NOT_STOPPED
+    else if (anim.walking) anim.stopped = anim.walk > LANDING_MIN_WALK ? 0 : NOT_STOPPED
+    else if (anim.stopped < NOT_STOPPED) anim.stopped += delta
+    anim.walking = moving
+
     context.t = state.time + alpha * MATCH.dt + unit.id * 1.7
-    context.moving = speed > WALK_SPEED
-    context.marching = context.moving && warband.marching
+    context.walk = anim.walk
+    context.march = anim.march
+    context.phase = anim.phase
+    context.stopped = anim.stopped
     context.attack = -1
-    if (context.moving) return
+    if (moving) return
     // The cooldown restarts at its full length on every attack, so the time since the last one is its complement.
     const age = statsFor(unit.classId, warband.ranks[unit.classId], unit.knight).cooldown - unit.cooldown + alpha * MATCH.dt
     if (age >= 0 && age < ATTACK_DURATION) context.attack = age / ATTACK_DURATION
@@ -298,8 +359,10 @@ export class UnitRig {
   /** Tips each fallen figure over backward, then shrinks it away. */
   private drawGhosts(delta: number, tally: Tally): void {
     this.ghosts = this.ghosts.filter((ghost) => (ghost.age += delta) < GHOST_LIFE)
-    context.moving = false
-    context.marching = false
+    context.walk = 0
+    context.march = 0
+    context.phase = 0
+    context.stopped = NOT_STOPPED
     context.attack = -1
     for (const ghost of this.ghosts) {
       const fall = MathUtils.smoothstep(ghost.age / TOPPLE_SECONDS, 0, 1) * (Math.PI / 2)
@@ -322,7 +385,7 @@ export class UnitRig {
     const index = counts.all++
 
     bodyMotion(classId, context, motion)
-    aboutPivot(matrix, WAIST, motion, motion.rx, 0, motion.rz)
+    aboutPivotSquashed(matrix, WAIST, motion, motion.rx, motion.ry, motion.rz, motion.sy)
     unitMatrix.multiplyMatrices(root, matrix)
 
     for (const name of PART_NAMES) this.place(classId, name, index, meshes.parts[name], color)

@@ -45,10 +45,6 @@ function arrow(y: number): BufferGeometry[] {
  */
 export function buildLongbowman(): UnitModel {
   const torso = merge([
-    box(0.24, 0.45, 0.28, C.hunterDark, { at: [-0.18, 0.225, 0] }),
-    box(0.24, 0.45, 0.28, C.hunterDark, { at: [0.18, 0.225, 0] }),
-    box(0.3, 0.14, 0.42, C.leatherDark, { at: [-0.18, 0.07, 0.05] }),
-    box(0.3, 0.14, 0.42, C.leatherDark, { at: [0.18, 0.07, 0.05] }),
     box(0.72, 0.74, 0.5, C.hunterGreen, { at: [0, 0.82, 0] }),
     box(0.76, 0.1, 0.54, C.leather, { at: [0, 0.55, 0] }),
     box(0.1, 0.5, 0.05, C.leather, { at: [0.1, 0.92, 0.27], rot: [0, 0, 0.5] }),
@@ -86,12 +82,24 @@ export function buildLongbowman(): UnitModel {
 
   const secondArrow = merge(arrow(BOW_Y + 0.2))
 
+  const legL = merge([
+    box(0.24, 0.45, 0.28, C.hunterDark, { at: [-0.18, 0.225, 0] }),
+    box(0.3, 0.14, 0.42, C.leatherDark, { at: [-0.18, 0.07, 0.05] }),
+  ])
+
+  const legR = merge([
+    box(0.24, 0.45, 0.28, C.hunterDark, { at: [0.18, 0.225, 0] }),
+    box(0.3, 0.14, 0.42, C.leatherDark, { at: [0.18, 0.07, 0.05] }),
+  ])
+
   return {
     parts: {
       torso: { solid: torso, team: torsoTeam, pivot: [0, 0.5, 0] },
       head: { solid: head, pivot: [0, 1.3, 0] },
       weapon: { solid: weapon, pivot: [0.6, 1.0, 0.1] },
       offhand: { solid: offhand, pivot: [-0.3, 1.0, -0.3] },
+      legL: { solid: legL, pivot: [-0.18, 0.45, 0] },
+      legR: { solid: legR, pivot: [0.18, 0.45, 0] },
     },
     knight: { solid: secondArrow, pivot: [0.6, 1.0, 0.1], follows: 'weapon' },
     shoulder: [0.5, 1.2, 0],

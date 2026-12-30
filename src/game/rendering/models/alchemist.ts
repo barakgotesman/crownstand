@@ -18,10 +18,6 @@ function bottle(x: number, y: number, z: number, body: string, tall = 0.42): Buf
  */
 export function buildAlchemist(): UnitModel {
   const torso = merge([
-    box(0.3, 0.4, 0.32, C.leatherDark, { at: [-0.22, 0.2, 0] }),
-    box(0.3, 0.4, 0.32, C.leatherDark, { at: [0.22, 0.2, 0] }),
-    box(0.36, 0.14, 0.46, C.leather, { at: [-0.22, 0.07, 0.05] }),
-    box(0.36, 0.14, 0.46, C.leather, { at: [0.22, 0.07, 0.05] }),
     cyl(0.56, 0.68, 0.95, 8, C.leather, { at: [0, 0.85, 0] }),
     ball(0.1, C.gold, { at: [0, 0.62, 0.6] }),
   ])
@@ -64,12 +60,24 @@ export function buildAlchemist(): UnitModel {
     cyl(0.07, 0.07, 0.2, 5, C.glass, { at: [-0.7, 1.28, 0.42] }),
   ])
 
+  const legL = merge([
+    box(0.3, 0.4, 0.32, C.leatherDark, { at: [-0.22, 0.2, 0] }),
+    box(0.36, 0.14, 0.46, C.leather, { at: [-0.22, 0.07, 0.05] }),
+  ])
+
+  const legR = merge([
+    box(0.3, 0.4, 0.32, C.leatherDark, { at: [0.22, 0.2, 0] }),
+    box(0.36, 0.14, 0.46, C.leather, { at: [0.22, 0.07, 0.05] }),
+  ])
+
   return {
     parts: {
       torso: { solid: torso, team: torsoTeam, pivot: [0, 0.5, 0] },
       head: { solid: head, pivot: [0, 1.3, 0] },
       weapon: { solid: weapon, pivot: [0.55, 1.05, 0.1] },
       offhand: { solid: offhand, pivot: [0, 0.8, -0.58] },
+      legL: { solid: legL, pivot: [-0.22, 0.4, 0] },
+      legR: { solid: legR, pivot: [0.22, 0.4, 0] },
     },
     knight: { solid: spareFlask, pivot: [0, 0.5, 0], follows: 'torso' },
     shoulder: [0.5, 1.2, 0],

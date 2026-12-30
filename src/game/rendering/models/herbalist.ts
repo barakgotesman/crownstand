@@ -13,8 +13,6 @@ const STAFF_Z = 0.25
 export function buildHerbalist(): UnitModel {
   const torso = merge([
     cyl(0.4, 0.72, 1.15, 8, C.moss, { at: [0, 0.6, 0] }),
-    box(0.26, 0.14, 0.36, C.leatherDark, { at: [-0.2, 0.07, 0.4] }),
-    box(0.26, 0.14, 0.36, C.leatherDark, { at: [0.2, 0.07, 0.4] }),
     box(0.4, 0.34, 0.2, C.leather, { at: [-0.5, 0.62, 0.08] }),
     box(0.08, 0.7, 0.04, C.leatherDark, { at: [0.12, 0.98, 0.34], rot: [0, 0, -0.7] }),
   ])
@@ -59,12 +57,22 @@ export function buildHerbalist(): UnitModel {
     }),
   )
 
+  const legL = merge([
+    box(0.26, 0.14, 0.36, C.leatherDark, { at: [-0.2, 0.07, 0.4] }),
+  ])
+
+  const legR = merge([
+    box(0.26, 0.14, 0.36, C.leatherDark, { at: [0.2, 0.07, 0.4] }),
+  ])
+
   return {
     parts: {
       torso: { solid: torso, team: torsoTeam, pivot: [0, 0.5, 0] },
       head: { solid: head, pivot: [0, 1.3, 0] },
       weapon: { solid: weapon, pivot: [STAFF_X, 0.5, STAFF_Z] },
       offhand: { solid: offhand, pivot: [-0.5, 1.0, 0.1] },
+      legL: { solid: legL, pivot: [-0.2, 0.5, 0.1] },
+      legR: { solid: legR, pivot: [0.2, 0.5, 0.1] },
     },
     knight: { solid: wreath, pivot: [0, 1.3, 0], follows: 'head' },
     shoulder: [0.45, 1.25, 0],

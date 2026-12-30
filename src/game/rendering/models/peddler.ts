@@ -10,10 +10,6 @@ import type { UnitModel } from './types'
  */
 export function buildPeddler(): UnitModel {
   const torso = merge([
-    box(0.28, 0.35, 0.32, C.leatherDark, { at: [-0.22, 0.175, 0] }),
-    box(0.28, 0.35, 0.32, C.leatherDark, { at: [0.22, 0.175, 0] }),
-    box(0.34, 0.14, 0.46, C.leather, { at: [-0.22, 0.07, 0.06] }),
-    box(0.34, 0.14, 0.46, C.leather, { at: [0.22, 0.07, 0.06] }),
     ball(0.56, C.wool, { at: [0, 0.72, 0], scale: [1.05, 0.85, 0.9] }),
     ball(0.1, C.gold, { at: [0, 0.6, 0.47] }),
   ])
@@ -55,12 +51,24 @@ export function buildPeddler(): UnitModel {
     cyl(0.1, 0.1, 0.03, 5, C.gold, { at: [0.6, 0.76, 0.44], rot: [0.5, 0, 0.3] }),
   ])
 
+  const legL = merge([
+    box(0.28, 0.35, 0.32, C.leatherDark, { at: [-0.22, 0.175, 0] }),
+    box(0.34, 0.14, 0.46, C.leather, { at: [-0.22, 0.07, 0.06] }),
+  ])
+
+  const legR = merge([
+    box(0.28, 0.35, 0.32, C.leatherDark, { at: [0.22, 0.175, 0] }),
+    box(0.34, 0.14, 0.46, C.leather, { at: [0.22, 0.07, 0.06] }),
+  ])
+
   return {
     parts: {
       torso: { solid: torso, team: torsoTeam, pivot: [0, 0.4, 0] },
       head: { solid: head, pivot: [0, 1.15, 0] },
       weapon: { solid: weapon, pivot: [0.6, 1.3, 0.25] },
       offhand: { solid: offhand, pivot: [0, 0.9, -0.5] },
+      legL: { solid: legL, pivot: [-0.22, 0.35, 0] },
+      legR: { solid: legR, pivot: [0.22, 0.35, 0] },
     },
     knight: { solid: purse, pivot: [0, 0.4, 0], follows: 'torso' },
     shoulder: [0.5, 1.05, 0],

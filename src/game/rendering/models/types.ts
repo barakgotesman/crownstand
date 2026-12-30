@@ -1,8 +1,11 @@
 import type { BufferGeometry } from 'three'
 import type { Vec3 } from './kit'
 
-/** Named parts of a unit model. The animation code moves them independently. */
-export const PART_NAMES = ['torso', 'head', 'weapon', 'offhand', 'knight'] as const
+/**
+ * Named parts of a unit model. The animation code moves them independently: the legs step
+ * alternately and the arms swing against them. The left leg is the one at negative x.
+ */
+export const PART_NAMES = ['torso', 'head', 'weapon', 'offhand', 'legL', 'legR', 'knight'] as const
 export type PartName = (typeof PART_NAMES)[number]
 
 /** One animated piece of a model. */

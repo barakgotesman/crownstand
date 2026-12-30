@@ -43,6 +43,54 @@ describe('UnitRig', () => {
     rig.dispose()
   })
 
+  it('animates a walking unit, then lets it settle, without ever producing a broken matrix', () => {
+    const state = createMatch({ seed: 5, playerClass: 'peddler' })
+    const unit = state.warbands[0]?.units[0]
+    if (!unit) throw new Error('no unit')
+    const rig = new UnitRig()
+    const everyMatrixIsFinite = (): boolean =>
+      (rig.group.children as InstancedMesh[]).every((mesh) => mesh.instanceMatrix.array.slice(0, mesh.count * 16).every(Number.isFinite))
+
+    // Walk for two seconds at 4 units per second, then stand for two seconds.
+    for (let frame = 0; frame < 120; frame++) {
+      unit.prev = { ...unit.pos }
+      unit.pos = { x: unit.pos.x + 4 / 60, z: unit.pos.z }
+      state.time += 1 / 60
+      rig.draw(state, 0.5, 1 / 60)
+      expect(everyMatrixIsFinite()).toBe(true)
+    }
+    for (let frame = 0; frame < 120; frame++) {
+      unit.prev = { ...unit.pos }
+      state.time += 1 / 60
+      rig.draw(state, 0.5, 1 / 60)
+    }
+    expect(everyMatrixIsFinite()).toBe(true)
+    rig.dispose()
+  })
+
+  it('moves the legs, arms, head and body once a unit walks', () => {
+    const state = createMatch({ seed: 5, playerClass: 'shieldman' })
+    const unit = state.warbands[0]?.units[0]
+    if (!unit) throw new Error('no unit')
+    const rig = new UnitRig()
+    const firstMatrices = (): string[] =>
+      (rig.group.children as InstancedMesh[]).map((m) => Array.from(m.instanceMatrix.array.slice(0, 16)).map((v) => v.toFixed(3)).join(','))
+
+    rig.draw(state, 0, 1 / 60)
+    const standing = firstMatrices()
+    for (let frame = 0; frame < 40; frame++) {
+      unit.prev = { ...unit.pos }
+      unit.pos = { x: unit.pos.x + 4 / 60, z: unit.pos.z }
+      state.time += 1 / 60
+      rig.draw(state, 0, 1 / 60)
+    }
+    const walking = firstMatrices()
+    const changed = walking.filter((m, i) => m !== standing[i]).length
+    // Two legs, an arm, the offhand, the head and the torso (and its tabard) all move, plus the unit itself.
+    expect(changed).toBeGreaterThanOrEqual(6)
+    rig.dispose()
+  })
+
   it('gives routed warbands no instances', () => {
     const state = createMatch({ seed: 5, playerClass: 'shieldman' })
     for (const warband of state.warbands) warband.routed = true
