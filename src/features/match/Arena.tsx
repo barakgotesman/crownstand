@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, PerspectiveCamera, type DirectionalLight, type Fog, type HemisphereLight } from 'three'
 import { MATCH, TIDE } from '@/game/config/match'
 import { CAMERA, cameraPose, initCamera, introPose, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
+import { DustRig } from '@/game/rendering/dustRig'
 import { EffectsRig } from '@/game/rendering/effectsRig'
 import { useReducedMotion, useSettingsStore } from '@/features/settings/settingsStore'
 import { HealthBars } from '@/game/rendering/healthBars'
@@ -46,6 +47,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const lowGraphics = useSettingsStore((s) => s.settings.graphics === 'low')
   const motionReduced = useReducedMotion()
   const effects = useMemo(() => new EffectsRig({ lowGraphics, reducedMotion: motionReduced }), [lowGraphics, motionReduced])
+  const dust = useMemo(() => new DustRig(controller.state.map, { lowGraphics, reducedMotion: motionReduced }), [controller, lowGraphics, motionReduced])
   const units = useMemo(() => new UnitRig(), [])
   const world = useMemo(() => new MapRig(controller.state.map), [controller])
   const props = useMemo(() => new PropRig(controller.state.map.biome), [controller])
@@ -87,6 +89,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       units.dispose()
       props.dispose()
       effects.dispose()
+      dust.dispose()
       world.dispose()
       rings.dispose()
       tide.dispose()
@@ -94,7 +97,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       sky.dispose()
       shadows.dispose()
     },
-    [units, props, effects, world, rings, tide, bars, sky, shadows],
+    [units, props, effects, dust, world, rings, tide, bars, sky, shadows],
   )
 
   useFrame(({ camera: view, scene }, delta) => {
@@ -115,6 +118,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     bars.draw(state, alpha, view.quaternion)
     props.draw(state, alpha, delta)
     effects.update(delta)
+    dust.update(state, delta, near ?? { x: 0, z: 0 })
 
     // The mood follows the Tide: golden and bright while the circle is wide, harsh and red as it closes.
     // Colors are only reapplied when the Tide has moved a little, so this costs almost nothing.
@@ -193,6 +197,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       <primitive object={units.group} />
       <primitive object={bars.group} />
       <primitive object={props.group} />
+      <primitive object={dust.group} />
       <primitive object={effects.group} />
       <ChestLabels controller={controller} />
     </>
