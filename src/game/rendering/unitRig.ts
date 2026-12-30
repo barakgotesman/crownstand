@@ -1,9 +1,7 @@
 import {
   Color,
-  CylinderGeometry,
   Group,
   InstancedMesh,
-  Euler,
   Matrix4,
   MathUtils,
   MeshStandardMaterial,
@@ -15,20 +13,47 @@ import { CLASS_IDS, statsFor, type ClassId } from '../config/classes'
 import { MATCH } from '../config/match'
 import type { GameState, Unit, Warband } from '../engine/types'
 import { buildUnitModel } from './models'
+import {
+  BANNER_AT,
+  BANNER_EMBLEMS,
+  BANNER_SHAPES,
+  BASE_HEIGHT,
+  buildBannerCloth,
+  buildBase,
+  buildCrown,
+  buildEmblem,
+  buildMantle,
+  buildPauldron,
+  buildRing,
+  buildStud,
+} from './models/heraldry'
 import type { Vec3 } from './models/kit'
 import type { ModelPart, UnitModel } from './models/types'
 import { PLAYER_RING_COLOR, WARBAND_COLORS } from './palette'
+import { aboutPivot } from './pivot'
 import { ATTACK_DURATION, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
 
 /** Most units the engine allows on the field at once; every instanced mesh is sized for it. */
 export const UNIT_CAPACITY = 96
 
-/** Height of the top of the wooden base, where the figure's feet stand. */
-const BASE_TOP = 0.2
 /** Scale of a Knight relative to a plain unit. */
 const KNIGHT_SCALE = 1.4
 /** How quickly a unit turns toward where it walks; higher is snappier. */
 const TURN_RATE = 12
+/** Waist height the whole figure leans around. */
+const WAIST: Vec3 = [0, 0.4, 0]
+/** Speed in units per second above which a unit counts as walking. */
+const WALK_SPEED = 0.6
+/** Gold studs on the base rim: this many for every rank above 1. */
+const STUDS_PER_RANK = 3
+/** Rank at which a unit gains a gold shoulder plate. */
+const PAULDRON_RANK = 3
+const STUD_RADIUS = 0.8
+/** The player's base ring is a little wider and white, so their own units stand out. */
+const PLAYER_RING_SCALE = 1.12
+
+const PART_NAMES = ['torso', 'head', 'weapon', 'offhand'] as const
+type PartKey = (typeof PART_NAMES)[number]
 
 /** The instanced meshes that draw one part for every unit of a class. */
 interface PartMeshes {
@@ -38,70 +63,39 @@ interface PartMeshes {
 
 interface ClassMeshes {
   model: UnitModel
-  torso: PartMeshes
-  head: PartMeshes
-  weapon: PartMeshes
-  offhand: PartMeshes
-  knight: PartMeshes
+  parts: Record<PartKey, PartMeshes>
+  /** Knight-only signature gear. */
+  gear: PartMeshes
+  /** Knight-only heraldic mantle. */
+  mantle: PartMeshes
 }
 
-const root = new Matrix4()
-const partMatrix = new Matrix4()
+/** How many instances each mesh has received this frame. */
+interface Tally {
+  classes: Record<ClassId, { all: number; knights: number }>
+  bases: number
+  studs: number
+  pauldrons: number
+  crowns: number
+  cloths: number[]
+  emblems: number[]
+}
+
+const matrix = new Matrix4()
+const rootMatrix = new Matrix4()
+const unitMatrix = new Matrix4()
+const posed = new Matrix4()
+const baseMatrix = new Matrix4()
 const tint = new Color()
 const position = new Vector3()
 const scale = new Vector3()
 const turn = new Quaternion()
+const noTurn = new Quaternion()
 const UP = new Vector3(0, 1, 0)
-const unitMatrix = new Matrix4()
-const posed = new Matrix4()
-const PART_ORDER = ['torso', 'head', 'weapon', 'offhand'] as const
-const spin = new Euler()
-const pivoted = new Vector3()
 const motion: Motion = { y: 0, z: 0, rx: 0, rz: 0 }
 const pose: Pose = { y: 0, z: 0, rx: 0, rz: 0, ry: 0 }
+const noShift = { y: 0, z: 0 }
 const context: PoseContext = { t: 0, moving: false, marching: false, attack: -1 }
-
-/** Waist height the whole figure leans around. */
-const WAIST: Vec3 = [0, 0.4, 0]
-/** Speed in units per second above which a unit counts as walking. */
-const WALK_SPEED = 0.6
-
-/**
- * Sets `out` to a rotation about `pivot` followed by a shift, so a part swings from its joint.
- * @param out - Matrix to write.
- * @param pivot - Point the rotation turns around.
- * @param shift - Extra offset along y and z.
- * @param rx - Rotation about x in radians.
- * @param ry - Rotation about y in radians.
- * @param rz - Rotation about z in radians.
- */
-function aboutPivot(out: Matrix4, pivot: Vec3, shift: { y: number; z: number }, rx: number, ry: number, rz: number): Matrix4 {
-  out.makeRotationFromEuler(spin.set(rx, ry, rz))
-  pivoted.set(pivot[0], pivot[1], pivot[2]).applyMatrix4(out)
-  return out.setPosition(pivot[0] - pivoted.x, pivot[1] - pivoted.y + shift.y, pivot[2] - pivoted.z + shift.z)
-}
-
-/**
- * Creates an instanced mesh for a geometry, sized for a full field.
- * @param geometry - Baked geometry with vertex colors.
- * @param material - Shared material.
- * @param group - Group to add the mesh to.
- */
-function instanced(geometry: BufferGeometry, material: MeshStandardMaterial, group: Group): InstancedMesh {
-  const mesh = new InstancedMesh(geometry, material, UNIT_CAPACITY)
-  mesh.frustumCulled = false
-  mesh.count = 0
-  group.add(mesh)
-  return mesh
-}
-
-/** Builds the solid and team meshes of a part. */
-function partMeshes(part: ModelPart, material: MeshStandardMaterial, group: Group): PartMeshes {
-  return {
-    solid: instanced(part.solid, material, group),
-    team: part.team ? instanced(part.team, material, group) : undefined,
-  }
-}
 
 /** Marks an instanced mesh as changed and sets how many instances to draw. */
 function commit(mesh: InstancedMesh, count: number): void {
@@ -110,36 +104,73 @@ function commit(mesh: InstancedMesh, count: number): void {
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
 }
 
+/** Commits both layers of a part. */
+function commitPart(part: PartMeshes, count: number): void {
+  commit(part.solid, count)
+  if (part.team) commit(part.team, count)
+}
+
 /**
- * Draws every unit as a kit of named parts using instanced meshes: one mesh per part per class,
- * so a full field costs a few dozen draw calls. It owns its geometry and must be disposed.
+ * Draws every unit as a kit of named parts on a wooden base with a team banner, using instanced
+ * meshes: one per part per class, so a full field costs well under a hundred draw calls.
+ * It owns its geometry and must be disposed.
  */
 export class UnitRig {
   readonly group = new Group()
+  /** What the last `draw` put on screen; handy for tests and for a debug overlay. */
+  readonly drawn = { units: 0, knights: 0, studs: 0, pauldrons: 0 }
 
   private readonly material = new MeshStandardMaterial({ vertexColors: true, flatShading: true })
+  private readonly geometries: BufferGeometry[] = []
   private readonly classes = {} as Record<ClassId, ClassMeshes>
-  private readonly bases: InstancedMesh
-  private readonly baseGeometry = new CylinderGeometry(0.95, 1.05, BASE_TOP, 14)
-  private readonly baseMaterial = new MeshStandardMaterial({ flatShading: true })
+  private readonly base: InstancedMesh
+  private readonly ring: InstancedMesh
+  private readonly studs: InstancedMesh
+  private readonly pauldrons: InstancedMesh
+  private readonly crowns: InstancedMesh
+  private readonly cloths: InstancedMesh[]
+  private readonly emblems: InstancedMesh[]
   private readonly headings = new Map<number, number>()
 
   constructor() {
     for (const classId of CLASS_IDS) {
       const model = buildUnitModel(classId)
+      const [shoulderX, shoulderY] = model.shoulder
+      const mantle = buildMantle(shoulderY, shoulderX + 0.3)
       this.classes[classId] = {
         model,
-        torso: partMeshes(model.parts.torso, this.material, this.group),
-        head: partMeshes(model.parts.head, this.material, this.group),
-        weapon: partMeshes(model.parts.weapon, this.material, this.group),
-        offhand: partMeshes(model.parts.offhand, this.material, this.group),
-        knight: partMeshes(model.knight, this.material, this.group),
+        parts: {
+          torso: this.part(model.parts.torso),
+          head: this.part(model.parts.head),
+          weapon: this.part(model.parts.weapon),
+          offhand: this.part(model.parts.offhand),
+        },
+        gear: this.part(model.knight),
+        mantle: this.part({ solid: mantle.clasp, team: mantle.cloth, pivot: model.parts.torso.pivot }),
       }
     }
-    this.bases = new InstancedMesh(this.baseGeometry, this.baseMaterial, UNIT_CAPACITY)
-    this.bases.frustumCulled = false
-    this.bases.count = 0
-    this.group.add(this.bases)
+    this.base = this.mesh(buildBase())
+    this.ring = this.mesh(buildRing())
+    this.studs = this.mesh(buildStud(), UNIT_CAPACITY * STUDS_PER_RANK * 2)
+    this.pauldrons = this.mesh(buildPauldron())
+    this.crowns = this.mesh(buildCrown())
+    this.cloths = Array.from({ length: BANNER_SHAPES }, (_, shape) => this.mesh(buildBannerCloth(shape)))
+    this.emblems = Array.from({ length: BANNER_EMBLEMS }, (_, kind) => this.mesh(buildEmblem(kind)))
+  }
+
+  /** Takes ownership of a geometry so `dispose` frees it, and draws it as an instanced mesh. */
+  private mesh(geometry: BufferGeometry, capacity = UNIT_CAPACITY): InstancedMesh {
+    this.geometries.push(geometry)
+    const mesh = new InstancedMesh(geometry, this.material, capacity)
+    mesh.frustumCulled = false
+    mesh.count = 0
+    this.group.add(mesh)
+    return mesh
+  }
+
+  /** Builds the meshes of a model part. */
+  private part(part: ModelPart): PartMeshes {
+    return { solid: this.mesh(part.solid), team: part.team ? this.mesh(part.team) : undefined }
   }
 
   /**
@@ -149,40 +180,61 @@ export class UnitRig {
    * @param delta - Frame time in seconds, for turning.
    */
   draw(state: GameState, alpha: number, delta: number): void {
+    const tally: Tally = {
+      classes: {
+        shieldman: { all: 0, knights: 0 },
+        longbowman: { all: 0, knights: 0 },
+        alchemist: { all: 0, knights: 0 },
+        herbalist: { all: 0, knights: 0 },
+        peddler: { all: 0, knights: 0 },
+      },
+      bases: 0,
+      studs: 0,
+      pauldrons: 0,
+      crowns: 0,
+      cloths: new Array<number>(BANNER_SHAPES).fill(0),
+      emblems: new Array<number>(BANNER_EMBLEMS).fill(0),
+    }
     const seen = new Set<number>()
-    const counts = {} as Record<ClassId, { all: number; knights: number }>
-    for (const classId of CLASS_IDS) counts[classId] = { all: 0, knights: 0 }
-    let bases = 0
 
     for (const warband of state.warbands) {
       if (warband.routed) continue
       const color = WARBAND_COLORS[warband.id % WARBAND_COLORS.length] ?? '#ffffff'
       for (const unit of warband.units) {
+        seen.add(unit.id)
         const x = MathUtils.lerp(unit.prev.x, unit.pos.x, alpha)
         const z = MathUtils.lerp(unit.prev.z, unit.pos.z, alpha)
-        seen.add(unit.id)
-        const heading = this.headingOf(unit, delta)
         const size = unit.knight ? KNIGHT_SCALE : 1
-        root.compose(position.set(x, BASE_TOP, z), turn.setFromAxisAngle(UP, heading), scale.set(size, size, size))
         this.describe(state, alpha, warband, unit)
-        this.drawUnit(unit, root, color, counts[unit.classId])
-
-        partMatrix.makeScale(size * 1.1, 1, size * 1.1).setPosition(x, BASE_TOP / 2, z)
-        this.bases.setMatrixAt(bases, partMatrix)
-        this.bases.setColorAt(bases, tint.set(warband.isPlayer ? PLAYER_RING_COLOR : color).multiplyScalar(0.55))
-        bases++
+        const root = rootMatrix.compose(
+          position.set(x, BASE_HEIGHT * size, z),
+          turn.setFromAxisAngle(UP, this.headingOf(unit, delta)),
+          scale.set(size, size, size),
+        )
+        this.drawFigure(unit, warband, root, color, tally)
+        this.drawBase(unit, warband, x, z, size, color, tally)
+        if (unit.knight) this.drawCrown(x, z, size, tally)
       }
     }
 
     for (const classId of CLASS_IDS) {
       const meshes = this.classes[classId]
-      for (const part of [meshes.torso, meshes.head, meshes.weapon, meshes.offhand]) {
-        commit(part.solid, counts[classId].all)
-        if (part.team) commit(part.team, counts[classId].all)
-      }
-      commit(meshes.knight.solid, counts[classId].knights)
+      const counts = tally.classes[classId]
+      for (const name of PART_NAMES) commitPart(meshes.parts[name], counts.all)
+      commitPart(meshes.gear, counts.knights)
+      commitPart(meshes.mantle, counts.knights)
     }
-    commit(this.bases, bases)
+    this.drawn.units = tally.bases
+    this.drawn.knights = tally.crowns
+    this.drawn.studs = tally.studs
+    this.drawn.pauldrons = tally.pauldrons
+    commit(this.base, tally.bases)
+    commit(this.ring, tally.bases)
+    commit(this.studs, tally.studs)
+    commit(this.pauldrons, tally.pauldrons)
+    commit(this.crowns, tally.crowns)
+    this.cloths.forEach((mesh, i) => commit(mesh, tally.cloths[i] ?? 0))
+    this.emblems.forEach((mesh, i) => commit(mesh, tally.emblems[i] ?? 0))
     for (const id of this.headings.keys()) if (!seen.has(id)) this.headings.delete(id)
   }
 
@@ -199,44 +251,84 @@ export class UnitRig {
     if (age >= 0 && age < ATTACK_DURATION) context.attack = age / ATTACK_DURATION
   }
 
-  /** Writes every part of one unit into the next free instance of its class meshes. */
-  private drawUnit(unit: Unit, unitRoot: Matrix4, color: string, count: { all: number; knights: number }): void {
+  /** Writes every part of one unit, and its rank and Knight extras, into the next free instances. */
+  private drawFigure(unit: Unit, warband: Warband, root: Matrix4, color: string, tally: Tally): void {
     const meshes = this.classes[unit.classId]
-    const { classId } = unit
-    const i = count.all++
-    bodyMotion(classId, context, motion)
-    aboutPivot(partMatrix, WAIST, motion, motion.rx, 0, motion.rz)
-    unitMatrix.multiplyMatrices(unitRoot, partMatrix)
+    const counts = tally.classes[unit.classId]
+    const index = counts.all++
 
-    const parts = { torso: meshes.torso, head: meshes.head, weapon: meshes.weapon, offhand: meshes.offhand }
-    for (const name of PART_ORDER) {
-      const part = parts[name]
-      this.place(classId, name, unitMatrix, i, part, color)
-    }
+    bodyMotion(unit.classId, context, motion)
+    aboutPivot(matrix, WAIST, motion, motion.rx, 0, motion.rz)
+    unitMatrix.multiplyMatrices(root, matrix)
+
+    for (const name of PART_NAMES) this.place(unit.classId, name, index, meshes.parts[name], color)
     if (unit.knight) {
-      const { follows } = meshes.model.knight
-      this.place(classId, follows, unitMatrix, count.knights++, meshes.knight, color, meshes.model.knight.pivot)
+      const knightIndex = counts.knights++
+      this.place(unit.classId, meshes.model.knight.follows, knightIndex, meshes.gear, color)
+      this.place(unit.classId, 'torso', knightIndex, meshes.mantle, color)
+    }
+    if (warband.ranks[unit.classId] >= PAULDRON_RANK) {
+      const [x, y, z] = meshes.model.shoulder
+      matrix.makeTranslation(x, y, z).premultiply(unitMatrix)
+      this.pauldrons.setMatrixAt(tally.pauldrons++, matrix)
     }
   }
 
   /** Poses one part about its pivot and writes it, with its team color, to an instance slot. */
-  private place(
-    classId: ClassId,
-    name: (typeof PART_ORDER)[number],
-    base: Matrix4,
-    index: number,
-    meshes: PartMeshes,
-    color: string,
-    pivot: Vec3 = this.classes[classId].model.parts[name].pivot,
-  ): void {
+  private place(classId: ClassId, name: PartKey, index: number, meshes: PartMeshes, color: string): void {
     partPose(classId, name, context, pose)
-    aboutPivot(posed, pivot, pose, pose.rx, pose.ry, pose.rz)
-    posed.premultiply(base)
+    aboutPivot(posed, this.classes[classId].model.parts[name].pivot, pose, pose.rx, pose.ry, pose.rz)
+    posed.premultiply(unitMatrix)
     meshes.solid.setMatrixAt(index, posed)
     if (meshes.team) {
       meshes.team.setMatrixAt(index, posed)
       meshes.team.setColorAt(index, tint.set(color))
     }
+  }
+
+  /**
+   * Draws the wooden base with its team ring, banner and rank studs. The banner's shape and
+   * emblem come from the warband, so teams differ by more than color.
+   */
+  private drawBase(unit: Unit, warband: Warband, x: number, z: number, size: number, color: string, tally: Tally): void {
+    baseMatrix.compose(position.set(x, 0, z), noTurn, scale.set(size, size, size))
+    const slot = tally.bases++
+    this.base.setMatrixAt(slot, baseMatrix)
+
+    const wide = warband.isPlayer ? PLAYER_RING_SCALE : 1
+    matrix.compose(position.set(x, 0, z), noTurn, scale.set(size * wide, size, size * wide))
+    this.ring.setMatrixAt(slot, matrix)
+    this.ring.setColorAt(slot, tint.set(warband.isPlayer ? PLAYER_RING_COLOR : color))
+
+    const [poleX, , poleZ] = BANNER_AT
+    aboutPivot(posed, [poleX, 0, poleZ], noShift, 0, Math.sin(context.t * 3) * 0.3, 0)
+    posed.premultiply(baseMatrix)
+    const shape = warband.id % BANNER_SHAPES
+    const emblem = Math.floor(warband.id / BANNER_SHAPES) % BANNER_EMBLEMS
+    const cloth = this.cloths[shape]
+    if (cloth) {
+      const i = tally.cloths[shape] ?? 0
+      cloth.setMatrixAt(i, posed)
+      cloth.setColorAt(i, tint.set(color))
+      tally.cloths[shape] = i + 1
+    }
+    this.emblems[emblem]?.setMatrixAt(tally.emblems[emblem] ?? 0, posed)
+    tally.emblems[emblem] = (tally.emblems[emblem] ?? 0) + 1
+
+    const studs = (warband.ranks[unit.classId] - 1) * STUDS_PER_RANK
+    for (let k = 0; k < studs; k++) {
+      // Spread the studs along the front of the rim, where the camera sees them.
+      const angle = Math.PI / 2 + (k - (studs - 1) / 2) * 0.42
+      matrix.makeTranslation(Math.cos(angle) * STUD_RADIUS, BASE_HEIGHT, Math.sin(angle) * STUD_RADIUS).premultiply(baseMatrix)
+      this.studs.setMatrixAt(tally.studs++, matrix)
+    }
+  }
+
+  /** Draws the small crown that floats and turns above a Knight. */
+  private drawCrown(x: number, z: number, size: number, tally: Tally): void {
+    const bob = Math.sin(context.t * 3) * 0.1
+    matrix.compose(position.set(x, (2.7 + bob) * size, z), turn.setFromAxisAngle(UP, context.t * 1.5), scale.set(1, 1, 1))
+    this.crowns.setMatrixAt(tally.crowns++, matrix)
   }
 
   /** Turns a unit toward where it is walking and returns its heading in radians. */
@@ -255,16 +347,8 @@ export class UnitRig {
 
   /** Frees every geometry and material the rig created. */
   dispose(): void {
-    for (const classId of CLASS_IDS) {
-      const { model } = this.classes[classId]
-      for (const part of [...Object.values(model.parts), model.knight]) {
-        part.solid.dispose()
-        part.team?.dispose()
-      }
-    }
+    for (const geometry of this.geometries) geometry.dispose()
     this.material.dispose()
-    this.baseGeometry.dispose()
-    this.baseMaterial.dispose()
-    for (const mesh of this.group.children) (mesh as InstancedMesh).dispose()
+    for (const child of this.group.children) (child as InstancedMesh).dispose()
   }
 }
