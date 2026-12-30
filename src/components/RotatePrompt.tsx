@@ -5,7 +5,7 @@ export function RotatePrompt() {
   return (
     <div
       role="alert"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[var(--bg)] p-8 text-center"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-wood p-8 text-center"
     >
       <span className="text-6xl" aria-hidden>
         ⟲

@@ -28,10 +28,10 @@ export function SetupScreen() {
                 aria-checked={selected}
                 onClick={() => setPlayerClass(classId)}
                 className={`min-h-12 h-full w-full rounded-lg border-2 px-3 py-2 text-left ${
-                  selected ? 'border-amber-400 bg-amber-900/60' : 'border-white/20 bg-white/5'
+                  selected ? 'border-gold bg-panel' : 'border-line/40 bg-wood'
                 }`}
               >
-                <div className="font-semibold">{t(`class.${classId}` as TextKey)}</div>
+                <div className="font-heading font-bold">{t(`class.${classId}` as TextKey)}</div>
                 <div className="text-xs opacity-80">{t(`class.${classId}.blurb` as TextKey)}</div>
               </button>
             </li>
@@ -47,17 +47,19 @@ export function SetupScreen() {
               aria-checked={choice === biome}
               onClick={() => setBiome(choice)}
               className={`min-h-12 h-full w-full rounded-lg border-2 px-3 py-2 text-left ${
-                choice === biome ? 'border-amber-400 bg-amber-900/60' : 'border-white/20 bg-white/5'
+                choice === biome ? 'border-gold bg-panel' : 'border-line/40 bg-wood'
               }`}
             >
-              <div className="font-semibold">{choice ? t(`biome.${choice}` as TextKey) : t('setup.surprise')}</div>
+              <div className="font-heading font-bold">{choice ? t(`biome.${choice}` as TextKey) : t('setup.surprise')}</div>
               {choice && <div className="text-xs opacity-80">{t(`biome.${choice}.blurb` as TextKey)}</div>}
             </button>
           </li>
         ))}
       </ul>
       <div className="flex gap-3">
-        <Button onClick={() => go('title')}>{t('setup.back')}</Button>
+        <Button variant="secondary" onClick={() => go('title')}>
+          {t('setup.back')}
+        </Button>
         <Button onClick={() => go('match')}>{t('setup.start')}</Button>
       </div>
     </ScreenFrame>

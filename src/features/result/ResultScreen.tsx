@@ -30,7 +30,9 @@ export function ResultScreen() {
         </dl>
       )}
       <div className="flex gap-3">
-        <Button onClick={() => go('title')}>{t('result.menu')}</Button>
+        <Button variant="secondary" onClick={() => go('title')}>
+          {t('result.menu')}
+        </Button>
         {result && (
           <Button
             onClick={() => {
