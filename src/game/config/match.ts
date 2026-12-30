@@ -18,6 +18,8 @@ export const MATCH = {
   marchDrain: 0.5,
   /** March meter regained per second while not marching. */
   marchRecharge: 0.2,
+  /** Meter needed to start a march again after it ran dry, so it cannot be held down all the time. */
+  marchResume: 0.25,
   /** How fast units catch up with their formation slot. */
   formationSpeed: 9.5,
   /** How far a standing unit may step away from its slot to reach a foe. */

@@ -21,7 +21,9 @@ const DEADZONE = 0.1
 export function moveLeader(state: GameState, warband: Warband, command: Command, dt: number): void {
   const steer = len(command.move)
   warband.moving = steer > DEADZONE
-  warband.marching = warband.moving && command.march && warband.march > 0
+  // A march in progress continues until the meter is empty; a new one needs the meter to recover first.
+  const canMarch = warband.marching ? warband.march > 0 : warband.march >= MATCH.marchResume
+  warband.marching = warband.moving && command.march && canMarch
 
   if (warband.marching) warband.march = Math.max(0, warband.march - MATCH.marchDrain * dt)
   else warband.march = Math.min(1, warband.march + MATCH.marchRecharge * dt)

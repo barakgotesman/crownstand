@@ -1,3 +1,5 @@
+import { SprintIcon } from '@/components/SprintIcon'
+import { MATCH } from '@/game/config/match'
 import type { HudSnapshot } from '@/game/engine/snapshot'
 import { t } from '@/i18n'
 import type { MatchController } from './matchController'
@@ -13,11 +15,14 @@ interface HudProps {
 /**
  * Match HUD. Reads a small snapshot a few times per second; it never touches per-frame data.
  * Sits at the screen edges so the warband stays visible.
+ * The March button is a winged boot; the floor circle under the warband is its meter.
  * @param props - Latest snapshot, the match (for March) and the pause and leave handlers.
  */
 export function Hud({ snapshot, controller, onLeave, onPause }: HudProps) {
   if (!snapshot) return null
   const canAfford = snapshot.coin >= snapshot.chestPrice
+  // Out of breath: a march cannot start until the meter has recovered a little.
+  const spent = snapshot.march < MATCH.marchResume
   const tideText =
     snapshot.secondsToTide > 0
       ? `${t('hud.tideIn')} ${Math.ceil(snapshot.secondsToTide)}s`
@@ -67,14 +72,16 @@ export function Hud({ snapshot, controller, onLeave, onPause }: HudProps) {
 
       <div className="relative flex items-end justify-end gap-2">
         <button
-          className="pointer-events-auto h-20 w-20 shrink-0 self-end touch-none rounded-full border-[3px] border-seal-edge bg-seal font-heading font-extrabold text-seal-text shadow-[0_4px_0_var(--ui-seal-edge)] transition-[transform,box-shadow] duration-(--motion-press) select-none active:translate-y-[3px] active:shadow-[0_1px_0_var(--ui-seal-edge)]"
-          style={{ opacity: 0.45 + 0.55 * snapshot.march }}
+          className="pointer-events-auto flex h-20 w-20 shrink-0 touch-none items-center justify-center self-end rounded-full border-[3px] border-seal-edge bg-seal text-seal-text shadow-[0_4px_0_var(--ui-seal-edge)] transition-[transform,box-shadow,opacity,filter] duration-(--motion-press) select-none active:translate-y-[3px] active:shadow-[0_1px_0_var(--ui-seal-edge)]"
+          style={{ opacity: 0.45 + 0.55 * snapshot.march, filter: spent ? 'grayscale(0.7)' : undefined }}
+          aria-label={t('hud.march')}
+          aria-disabled={spent}
           onPointerDown={() => controller.setMarch(true)}
           onPointerUp={() => controller.setMarch(false)}
           onPointerLeave={() => controller.setMarch(false)}
           onPointerCancel={() => controller.setMarch(false)}
         >
-          {t('hud.march')}
+          <SprintIcon className="h-10 w-10" />
         </button>
       </div>
     </div>
