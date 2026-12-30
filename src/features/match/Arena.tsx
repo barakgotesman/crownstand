@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, type Mesh } from 'three'
 import { EffectsRig } from '@/game/rendering/effectsRig'
 import { MapRig } from '@/game/rendering/mapRig'
-import { BIOME_LOOK } from '@/game/rendering/palette'
+import { BIOME_LOOK, UI_COLORS } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
 import type { GameEvent } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
@@ -102,7 +102,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       {/* The Cinder Tide: a translucent band that starts at the circle edge and runs outward. */}
       <mesh ref={tideRef} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[1, 12, 96]} />
-        <meshBasicMaterial color="#ff5a1f" transparent opacity={0.55} depthWrite={false} />
+        <meshBasicMaterial color={UI_COLORS.fire} transparent opacity={0.85} depthWrite={false} />
       </mesh>
 
       <primitive object={world.group} />

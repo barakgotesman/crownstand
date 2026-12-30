@@ -1,4 +1,4 @@
-import { MODEL_COLORS as C } from '../palette'
+import { MODEL_COLORS as C } from '@/styles/tokens'
 import { ball, box, cone, cyl, merge } from './kit'
 import type { UnitModel } from './types'
 import type { BufferGeometry } from 'three'

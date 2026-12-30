@@ -1,6 +1,6 @@
 import type { BufferGeometry } from 'three'
 import type { BiomeId, LandmarkKind, ObstacleKind } from '../../config/biomes'
-import { MODEL_COLORS as C } from '../palette'
+import { MODEL_COLORS as C } from '@/styles/tokens'
 import { ball, box, cone, cyl, gem, merge } from './kit'
 
 /** A pile of round leafy lumps for hedges and bushes. */

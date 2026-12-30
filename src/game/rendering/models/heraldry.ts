@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three'
-import { MODEL_COLORS as C } from '../palette'
+import { MODEL_COLORS as C } from '@/styles/tokens'
 import { ball, box, cone, cyl, gem, merge, type Vec3 } from './kit'
 
 /** Height of the wooden base. Figures stand on top of it. */

@@ -10,7 +10,7 @@ import {
   buildPath,
   buildWheat,
 } from './models/world'
-import { BIOME_LOOK } from './palette'
+import { BIOME_LOOK } from '@/styles/tokens'
 
 /** Wheat clumps drawn per square unit of a wheat patch. */
 const WHEAT_DENSITY = 0.35

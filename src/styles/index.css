@@ -1,9 +1,26 @@
 @import 'tailwindcss';
 
-/* Placeholder tokens. The real palette, type and spacing arrive in milestone 4. */
-:root {
-  --bg: #1b1410;
-  --fg: #f3e7d0;
+/*
+ * Names for the design tokens. Their values live in tokens.ts and are published as CSS
+ * variables at startup (applyTokens), so this file only maps names to them.
+ */
+@theme inline {
+  --color-wood: var(--ui-wood);
+  --color-panel: var(--ui-panel);
+  --color-parchment: var(--ui-parchment);
+  --color-line: var(--ui-line);
+  --color-seal: var(--ui-seal);
+  --color-seal-edge: var(--ui-seal-edge);
+  --color-seal-text: var(--ui-seal-text);
+  --color-gold: var(--ui-gold);
+  --color-fire: var(--ui-fire);
+  --color-meadow: var(--ui-meadow);
+  --color-safe: var(--ui-safe);
+  --font-heading: var(--typeface-heading);
+  --font-body: var(--typeface-body);
+  --radius-chip: var(--corner-chip);
+  --radius-button: var(--corner-button);
+  --radius-panel: var(--corner-panel);
 }
 
 html,
@@ -14,9 +31,19 @@ body,
 }
 
 body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: system-ui, sans-serif;
+  background: var(--ui-wood);
+  color: var(--ui-parchment);
+  font-family: var(--typeface-body);
   overscroll-behavior: none;
   user-select: none;
+}
+
+/* Honor the system setting: no sliding or sinking, only instant changes. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Crownstand design options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@400;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Bitter:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #151110; color: #f1e6d0; font-family: system-ui, sans-serif; padding: 16px; line-height: 1.4; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lede { opacity: .75; margin: 0 0 20px; max-width: 70ch; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .opt { border-radius: 14px; padding: 16px; background: var(--bg); color: var(--text); border: 2px solid var(--line); font-family: var(--body); }
+  .opt h2 { font-family: var(--head); font-size: 24px; margin: 0; letter-spacing: .02em; }
+  .opt .tag { opacity: .8; font-size: 13px; margin: 2px 0 12px; }
+  .sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+  .sw div { border-radius: 8px; height: 54px; padding: 4px 6px; font-size: 10px; display: flex; align-items: flex-end; border: 1px solid #0003; }
+  .mock { position: relative; border-radius: 10px; background: var(--field); height: 190px; overflow: hidden; margin-bottom: 12px; border: 1px solid #0004; }
+  .chip { position: absolute; background: var(--panel); color: var(--text); border: 2px solid var(--line); border-radius: 10px; padding: 4px 10px; font-size: 12px; }
+  .chip b { font-family: var(--head); }
+  .coin { color: var(--gold); }
+  .figure { position: absolute; left: 44%; top: 46%; width: 38px; height: 38px; border-radius: 50%; background: #e9dcc0; border: 3px solid var(--ring); box-shadow: 0 6px 0 #0003; }
+  .figure::after { content: ""; position: absolute; left: 12px; top: -22px; width: 4px; height: 30px; background: #5e3d22; }
+  .figure::before { content: ""; position: absolute; left: 16px; top: -22px; width: 18px; height: 12px; background: var(--team); clip-path: polygon(0 0, 100% 50%, 0 100%); z-index: 1; }
+  .march { position: absolute; right: 10px; bottom: 10px; width: 62px; height: 62px; border-radius: 50%; background: var(--accent); color: var(--accent-text); display: grid; place-items: center; font: 800 12px var(--head); border: 3px solid var(--accent-edge); box-shadow: 0 4px 0 var(--accent-edge); }
+  .fire { position: absolute; right: 0; top: 0; bottom: 0; width: 22%; background: linear-gradient(90deg, transparent, var(--fire)); opacity: .85; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  .btn { font: 800 15px var(--head); padding: 12px 20px; border-radius: 12px; min-height: 48px; background: var(--accent); color: var(--accent-text); border: 3px solid var(--accent-edge); box-shadow: 0 4px 0 var(--accent-edge); }
+  .btn.alt { background: var(--panel); color: var(--text); border-color: var(--line); box-shadow: 0 4px 0 var(--line); }
+  .type p { margin: 0 0 2px; }
+  .t1 { font: 800 28px var(--head); } .t2 { font: 700 18px var(--head); } .t3 { font: 400 14px var(--body); } .t4 { font: 700 11px var(--body); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+  dl { margin: 10px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12px; }
+  dt { opacity: .7; } dd { margin: 0; }
+  .teams { margin-top: 28px; }
+  .teams h2 { font-size: 18px; margin: 0 0 6px; }
+  .tm { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 640px; }
+  .tm div { background: #261d18; border-radius: 10px; padding: 8px; text-align: center; font-size: 11px; }
+  .tm i { display: block; height: 26px; border-radius: 6px; margin-bottom: 6px; }
+
+  .a { --bg:#2a1d14; --panel:#3b2a1d; --text:#f6ead0; --line:#8a6a3f; --accent:#b3392b; --accent-edge:#6e1f17; --accent-text:#fff3e0; --gold:#f2c14e; --fire:#ff5a1f; --field:#6b8f4e; --ring:#fff; --team:#3b82f6; --head:'Cinzel',serif; --body:'Nunito',sans-serif; }
+  .b { --bg:#1d2433; --panel:#2a3350; --text:#eef0f8; --line:#6f7fb5; --accent:#e8742c; --accent-edge:#8f3f10; --accent-text:#fff7ee; --gold:#ffd166; --fire:#ff7a2e; --field:#4d7a74; --ring:#fff; --team:#e63946; --head:'Fraunces',serif; --body:'Nunito',sans-serif; }
+  .c { --bg:#f3ead6; --panel:#fff8e8; --text:#2b1d14; --line:#9c7a46; --accent:#2f6b3f; --accent-edge:#173a22; --accent-text:#f7f1de; --gold:#b9831a; --fire:#e8501c; --field:#7da05a; --ring:#2b1d14; --team:#9b5de5; --head:'Bitter',serif; --body:'Inter',sans-serif; }
+</style>
+</head>
+<body>
+<h1>Crownstand: three design directions</h1>
+<p class="lede">Pick one (or mix: say "A colors with C type"). Each turns the game-feeling words into tokens: a tabletop come alive, storybook medieval, cozy then desperate, readable first. The mock is a landscape phone screen. Nothing in the game has changed yet.</p>
+
+<div class="grid">
+
+<section class="opt a">
+  <h2>A. Candlelit Parchment</h2>
+  <p class="tag">Warm walnut, wax-seal red, gold. Cozy tavern-table feel; the HUD looks like wood and wax.</p>
+  <div class="sw">
+    <div style="background:#2a1d14;color:#f6ead0">wood bg</div><div style="background:#3b2a1d;color:#f6ead0">panel</div><div style="background:#f6ead0;color:#2a1d14">parchment</div><div style="background:#b3392b;color:#fff">wax red</div>
+    <div style="background:#f2c14e;color:#2a1d14">coin gold</div><div style="background:#6b8f4e;color:#1a1208">meadow</div><div style="background:#ff5a1f;color:#1a1208">Tide fire</div><div style="background:#7bd88f;color:#173">heal / safe</div>
+  </div>
+  <div class="mock"><div class="fire"></div><div class="chip" style="left:8px;top:8px">Warbands <b>10</b></div><div class="chip" style="right:26%;top:8px"><span class="coin">●</span> Coin <b>6</b> · Chest 5</div><div class="figure"></div><div class="march">MARCH</div></div>
+  <div class="row"><span class="btn">Play</span><span class="btn alt">Back</span></div>
+  <div class="type"><p class="t1">Crownstand</p><p class="t2">Choose who leads your warband</p><p class="t3">A castle guard with no castle left. Takes the hits.</p><p class="t4">Rank 2 · Safe ground</p></div>
+  <dl><dt>Type</dt><dd>Cinzel (headings), Nunito (text)</dd><dt>Mood</dt><dd>warm, carved, candlelit</dd><dt>Late match</dt><dd>bg shifts toward ember red</dd></dl>
+</section>
+
+<section class="opt b">
+  <h2>B. Storybook Dusk</h2>
+  <p class="tag">Deep indigo night with ember-orange accents. The Tide glows hardest against the cool field.</p>
+  <div class="sw">
+    <div style="background:#1d2433;color:#eef0f8">night bg</div><div style="background:#2a3350;color:#eef0f8">panel</div><div style="background:#eef0f8;color:#1d2433">moon</div><div style="background:#e8742c;color:#1a1208">ember</div>
+    <div style="background:#ffd166;color:#1d2433">coin gold</div><div style="background:#4d7a74;color:#fff">fen green</div><div style="background:#ff7a2e;color:#1a1208">Tide fire</div><div style="background:#8be0b0;color:#143">heal / safe</div>
+  </div>
+  <div class="mock"><div class="fire"></div><div class="chip" style="left:8px;top:8px">Warbands <b>10</b></div><div class="chip" style="right:26%;top:8px"><span class="coin">●</span> Coin <b>6</b> · Chest 5</div><div class="figure"></div><div class="march">MARCH</div></div>
+  <div class="row"><span class="btn">Play</span><span class="btn alt">Back</span></div>
+  <div class="type"><p class="t1">Crownstand</p><p class="t2">Choose who leads your warband</p><p class="t3">A castle guard with no castle left. Takes the hits.</p><p class="t4">Rank 2 · Safe ground</p></div>
+  <dl><dt>Type</dt><dd>Fraunces (headings), Nunito (text)</dd><dt>Mood</dt><dd>fairy-tale, moonlit, mischievous</dd><dt>Late match</dt><dd>cool blues fade to hot orange</dd></dl>
+</section>
+
+<section class="opt c">
+  <h2>C. Daylight Heraldry</h2>
+  <p class="tag">Light parchment panels with dark ink and forest-green actions. Best contrast on a phone in sunlight.</p>
+  <div class="sw">
+    <div style="background:#f3ead6;color:#2b1d14">parchment</div><div style="background:#fff8e8;color:#2b1d14">panel</div><div style="background:#2b1d14;color:#f3ead6">ink</div><div style="background:#2f6b3f;color:#fff">forest</div>
+    <div style="background:#b9831a;color:#1a1208">coin gold</div><div style="background:#7da05a;color:#1a1208">meadow</div><div style="background:#e8501c;color:#1a1208">Tide fire</div><div style="background:#2f6b3f;color:#fff">heal / safe</div>
+  </div>
+  <div class="mock"><div class="fire"></div><div class="chip" style="left:8px;top:8px">Warbands <b>10</b></div><div class="chip" style="right:26%;top:8px"><span class="coin">●</span> Coin <b>6</b> · Chest 5</div><div class="figure"></div><div class="march">MARCH</div></div>
+  <div class="row"><span class="btn">Play</span><span class="btn alt">Back</span></div>
+  <div class="type"><p class="t1">Crownstand</p><p class="t2">Choose who leads your warband</p><p class="t3">A castle guard with no castle left. Takes the hits.</p><p class="t4">Rank 2 · Safe ground</p></div>
+  <dl><dt>Type</dt><dd>Bitter (headings), Inter (text)</dd><dt>Mood</dt><dd>clear, heraldic, daylight-first</dd><dt>Late match</dt><dd>parchment dims, fire edge grows</dd></dl>
+</section>
+</div>
+
+<section class="teams">
+  <h2>Team colors (same for all three)</h2>
+  <p class="lede">Ten warbands, picked to stay apart for color-blind players. Each also has its own banner shape and emblem, so color is never the only clue.</p>
+  <div class="tm">
+    <div><i style="background:#0072b2"></i>Blue</div><div><i style="background:#d55e00"></i>Vermilion</div><div><i style="background:#f0e442"></i>Yellow</div><div><i style="background:#009e73"></i>Green</div><div><i style="background:#cc79a7"></i>Rose</div>
+    <div><i style="background:#56b4e9"></i>Sky</div><div><i style="background:#7b2d8e"></i>Violet</div><div><i style="background:#e69f00"></i>Amber</div><div><i style="background:#f4f1ea"></i>Bone</div><div><i style="background:#3b3b3b"></i>Slate</div>
+  </div>
+</section>
+
+<section class="teams">
+  <h2>Spacing, shape and motion (same for all three)</h2>
+  <dl style="max-width:640px;font-size:13px">
+    <dt>Spacing</dt><dd>4 px base: 4, 8, 12, 16, 24, 32. Touch targets at least 48 px.</dd>
+    <dt>Shape</dt><dd>Radii 8 (chips), 12 (buttons), 14 (panels), round for seals. 3 px edges with a 4 px "pressed token" shadow.</dd>
+    <dt>Press</dt><dd>120 ms, button sinks 3 px like a wax seal (ease-out).</dd>
+    <dt>Screens</dt><dd>240 ms fade and slide (ease-out); camera fly-in 1.2 s.</dd>
+    <dt>Counters and chests</dt><dd>300 to 400 ms with a small overshoot. Never delay input; reduced motion cuts all to 0 to 80 ms.</dd>
+  </dl>
+</section>
+</body>
+</html>

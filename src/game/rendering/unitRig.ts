@@ -29,7 +29,7 @@ import {
 } from './models/heraldry'
 import type { Vec3 } from './models/kit'
 import type { ModelPart, UnitModel } from './models/types'
-import { PLAYER_RING_COLOR, WARBAND_COLORS } from './palette'
+import { PLAYER_RING_COLOR, WARBAND_COLORS } from '@/styles/tokens'
 import { aboutPivot } from './pivot'
 import { ATTACK_DURATION, bodyMotion, partPose, type Motion, type Pose, type PoseContext } from './poses'
 
