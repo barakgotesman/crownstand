@@ -8,6 +8,7 @@ import { HealthBars } from '@/game/rendering/healthBars'
 import { groundPoint } from '@/game/rendering/groundPick'
 import { moodFor, tideProgress } from '@/game/rendering/lighting'
 import { MapRig } from '@/game/rendering/mapRig'
+import { ShadowRig } from '@/game/rendering/shadowRig'
 import { SkyRig } from '@/game/rendering/skyRig'
 import { BIOME_LOOK, UI_COLORS } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
@@ -48,6 +49,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const rings = useMemo(() => new WarbandRings(), [])
   const bars = useMemo(() => new HealthBars(), [])
   const sky = useMemo(() => new SkyRig(), [])
+  const shadows = useMemo(() => new ShadowRig(controller.state.map), [controller])
   const hemiRef = useRef<HemisphereLight>(null)
   const keyRef = useRef<DirectionalLight>(null)
   /** Tide progress when the mood was last applied; -1 means not yet, so the first frame sets it. */
@@ -85,8 +87,9 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       rings.dispose()
       bars.dispose()
       sky.dispose()
+      shadows.dispose()
     },
-    [units, props, effects, world, rings, bars, sky],
+    [units, props, effects, world, rings, bars, sky, shadows],
   )
 
   useFrame(({ camera: view, scene }, delta) => {
@@ -102,6 +105,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
 
     const { state, alpha } = controller
     units.draw(state, alpha, delta)
+    shadows.draw(state, alpha)
     rings.draw(state, delta, state.time)
     bars.draw(state, alpha, view.quaternion)
     props.draw(state, alpha, delta)
@@ -187,6 +191,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       </mesh>
 
       <primitive object={world.group} />
+      <primitive object={shadows.group} />
       <primitive object={rings.group} />
       <primitive object={units.group} />
       <primitive object={bars.group} />
