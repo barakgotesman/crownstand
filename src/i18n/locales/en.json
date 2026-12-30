@@ -87,5 +87,8 @@
   "maps.surprise": "Surprise me",
   "chest.opening": "Opening...",
   "chest.short": "Short by",
-  "chest.full": "Warband full"
+  "chest.full": "Warband full",
+  "toast.unit": "{unit} joined your warband",
+  "toast.rank": "{unit} upgraded to rank {rank}",
+  "toast.knighted": "{knight}! Three units joined into one"
 }

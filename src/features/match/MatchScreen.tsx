@@ -8,6 +8,7 @@ import { Arena } from './Arena'
 import { Hud } from './Hud'
 import { MatchController } from './matchController'
 import { SteeringPad } from './SteeringPad'
+import { Toasts, useToasts } from './Toasts'
 
 /** How often the HUD refreshes, in milliseconds. */
 const HUD_INTERVAL = 250
@@ -19,7 +20,7 @@ function newSeed(): number {
   return Date.now() % 1_000_000
 }
 
-/** Match screen: the 3D arena, the steering pad and the HUD. */
+/** Match screen: the 3D arena, the steering pad, the HUD and popups for the player's upgrades. */
 export function MatchScreen() {
   const go = useScreenStore((s) => s.go)
   const { playerClass, biome, seed, setSeed, setResult } = useSessionStore.getState()
@@ -27,6 +28,7 @@ export function MatchScreen() {
   const [snapshot, setSnapshot] = useState<HudSnapshot | null>(null)
   const finishing = useRef(false)
   const portraitPhone = usePortraitPhone()
+  const { toasts, onEvents } = useToasts(controller)
 
   // The match waits while the player is asked to turn the phone sideways.
   useEffect(() => {
@@ -58,10 +60,11 @@ export function MatchScreen() {
   return (
     <main className="relative h-full w-full overflow-hidden">
       <Canvas dpr={[1, 2]} camera={{ fov: 45, near: 0.5, far: 200 }}>
-        <Arena controller={controller} />
+        <Arena controller={controller} onEvents={onEvents} />
       </Canvas>
       <SteeringPad controller={controller} />
       <Hud snapshot={snapshot} controller={controller} onLeave={leave} />
+      <Toasts toasts={toasts} />
     </main>
   )
 }
