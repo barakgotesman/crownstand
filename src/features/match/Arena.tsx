@@ -1,10 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, type InstancedMesh, type Mesh } from 'three'
-import { CLASS_IDS, type ClassId } from '@/game/config/classes'
 import { ProjectilePool, syncArena, CAPACITY, type ArenaMeshes } from '@/game/rendering/arenaView'
 import type { GameEvent } from '@/game/engine/types'
-import { UNIT_SHAPES } from '@/game/rendering/shapes'
+import { UnitRig } from '@/game/rendering/unitRig'
 import { PLAYER_ID, type MatchController } from './matchController'
 
 /** Camera offset from the followed warband: high and slightly behind, like looking at a war table. */
@@ -16,31 +15,12 @@ interface ArenaProps {
   onEvents?: (events: GameEvent[]) => void
 }
 
-/** Geometry of a placeholder unit silhouette. */
-function UnitGeometry({ classId }: { classId: ClassId }) {
-  const shape = UNIT_SHAPES[classId]
-  switch (shape.kind) {
-    case 'box':
-      return <boxGeometry args={[shape.args[0], shape.args[1], shape.args[2]]} />
-    case 'cone':
-      return <coneGeometry args={[shape.args[0], shape.args[1], shape.args[2]]} />
-    case 'sphere':
-      return <sphereGeometry args={[shape.args[0], shape.args[1], shape.args[2]]} />
-    case 'cylinder':
-      return <cylinderGeometry args={[shape.args[0], shape.args[1], shape.args[2], shape.args[3]]} />
-    case 'dodeca':
-      return <dodecahedronGeometry args={[shape.args[0]]} />
-  }
-}
-
 /**
  * The 3D arena. One frame loop advances the simulation, draws it with instanced meshes and
  * steers the camera. Positions never pass through React state.
  * @param props - The running match and an optional event listener.
  */
 export function Arena({ controller, onEvents }: ArenaProps) {
-  const unitRefs = useRef<Partial<Record<ClassId, InstancedMesh>>>({})
-  const baseRef = useRef<InstancedMesh>(null)
   const coinRef = useRef<InstancedMesh>(null)
   const chestRef = useRef<InstancedMesh>(null)
   const impRef = useRef<InstancedMesh>(null)
@@ -48,6 +28,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const boltRef = useRef<InstancedMesh>(null)
   const tideRef = useRef<Mesh>(null)
   const bolts = useMemo(() => new ProjectilePool(), [])
+  const units = useMemo(() => new UnitRig(), [])
   const camera = useThree((s) => s.camera)
 
   // Start the camera on the player so there is no swoop on the first frame.
@@ -58,24 +39,22 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     camera.lookAt(leader.x, 0, leader.z)
   }, [camera, controller])
 
+  // Free the models' geometry and materials when the match ends.
+  useEffect(() => () => units.dispose(), [units])
+
   useFrame(({ camera: view }, delta) => {
     const events = controller.advance(delta)
     onEvents?.(events)
     bolts.spawn(events)
 
-    const unitMeshes = {} as Record<ClassId, InstancedMesh>
-    for (const classId of CLASS_IDS) {
-      const mesh = unitRefs.current[classId]
-      if (!mesh) return
-      unitMeshes[classId] = mesh
-    }
-    const meshes = [baseRef, coinRef, chestRef, impRef, boarRef, boltRef].map((r) => r.current)
-    const [bases, coins, chests, imps, boars, projectiles] = meshes
-    if (!bases || !coins || !chests || !imps || !boars || !projectiles) return
-    const arena: ArenaMeshes = { units: unitMeshes, bases, coins, chests, imps, boars, projectiles }
+    const meshes = [coinRef, chestRef, impRef, boarRef, boltRef].map((r) => r.current)
+    const [coins, chests, imps, boars, projectiles] = meshes
+    if (!coins || !chests || !imps || !boars || !projectiles) return
+    const arena: ArenaMeshes = { coins, chests, imps, boars, projectiles }
 
     const { state, alpha } = controller
     syncArena(state, alpha, arena)
+    units.draw(state, alpha, delta)
     bolts.update(delta, projectiles)
 
     const tide = tideRef.current
@@ -121,24 +100,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
         <meshBasicMaterial color="#ff5a1f" transparent opacity={0.55} depthWrite={false} />
       </mesh>
 
-      {CLASS_IDS.map((classId) => (
-        <instancedMesh
-          key={classId}
-          ref={(mesh) => {
-            if (mesh) unitRefs.current[classId] = mesh
-          }}
-          args={[undefined, undefined, CAPACITY.units]}
-          frustumCulled={false}
-        >
-          <UnitGeometry classId={classId} />
-          <meshStandardMaterial flatShading />
-        </instancedMesh>
-      ))}
-
-      <instancedMesh ref={baseRef} args={[undefined, undefined, CAPACITY.units]} frustumCulled={false}>
-        <cylinderGeometry args={[0.95, 1.05, 0.2, 14]} />
-        <meshStandardMaterial flatShading />
-      </instancedMesh>
+      <primitive object={units.group} />
 
       <instancedMesh ref={coinRef} args={[undefined, undefined, CAPACITY.coins]} frustumCulled={false}>
         <cylinderGeometry args={[0.35, 0.35, 0.1, 10]} />

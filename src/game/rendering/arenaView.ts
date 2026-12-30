@@ -1,16 +1,11 @@
 import { Color, Object3D, type InstancedMesh } from 'three'
-import { CLASS_IDS, type ClassId } from '../config/classes'
 import { MATCH } from '../config/match'
 import type { GameEvent, GameState, Vec2 } from '../engine/types'
-import { PLAYER_RING_COLOR, WARBAND_COLORS } from './palette'
-import { UNIT_SHAPES } from './shapes'
 
 /** Capacity of each instanced mesh; the engine never exceeds these. */
-export const CAPACITY = { units: 96, coins: 320, chests: 24, imps: 24, boars: 4, projectiles: 64 } as const
+export const CAPACITY = { coins: 320, chests: 24, imps: 24, boars: 4, projectiles: 64 } as const
 
 export interface ArenaMeshes {
-  units: Record<ClassId, InstancedMesh>
-  bases: InstancedMesh
   coins: InstancedMesh
   chests: InstancedMesh
   imps: InstancedMesh
@@ -43,7 +38,7 @@ function commit(mesh: InstancedMesh, count: number): void {
 }
 
 /**
- * Copies the simulation state onto the instanced meshes, interpolating between steps.
+ * Copies coins, chests and creatures onto their instanced meshes, interpolating between steps.
  * Runs every frame and touches no React state.
  * @param state - Match state to draw.
  * @param alpha - Progress between the last two steps (0 to 1).
@@ -51,30 +46,6 @@ function commit(mesh: InstancedMesh, count: number): void {
  */
 export function syncArena(state: GameState, alpha: number, meshes: ArenaMeshes): void {
   const time = state.time + alpha * MATCH.dt
-
-  const counts: Record<ClassId, number> = { shieldman: 0, longbowman: 0, alchemist: 0, herbalist: 0, peddler: 0 }
-  let bases = 0
-  for (const warband of state.warbands) {
-    if (warband.routed) continue
-    const color = WARBAND_COLORS[warband.id % WARBAND_COLORS.length] ?? '#ffffff'
-    for (const unit of warband.units) {
-      const x = blend(unit.prev.x, unit.pos.x, alpha)
-      const z = blend(unit.prev.z, unit.pos.z, alpha)
-      const size = unit.knight ? 1.4 : 1
-      const health = 0.75 + 0.25 * Math.max(0, unit.hp / unit.maxHp)
-      const shape = UNIT_SHAPES[unit.classId]
-      const mesh = meshes.units[unit.classId]
-      const i = counts[unit.classId]++
-      place(mesh, i, x, shape.lift * size * health, z, size, size * health)
-      mesh.setColorAt(i, tint.set(color))
-
-      place(meshes.bases, bases, x, 0.1, z, size * 1.1, 1)
-      meshes.bases.setColorAt(bases, tint.set(warband.isPlayer ? PLAYER_RING_COLOR : color).multiplyScalar(0.55))
-      bases++
-    }
-  }
-  for (const classId of CLASS_IDS) commit(meshes.units[classId], counts[classId])
-  commit(meshes.bases, bases)
 
   state.coins.forEach((coin, i) => place(meshes.coins, i, coin.pos.x, 0.6 + Math.sin(time * 3 + coin.id) * 0.1, coin.pos.z, 1, 1, time * 3))
   commit(meshes.coins, state.coins.length)
