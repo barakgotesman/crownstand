@@ -4,6 +4,7 @@ import { buildHerbalist } from './herbalist'
 import { buildLongbowman } from './longbowman'
 import { buildPeddler } from './peddler'
 import { buildShieldman } from './shieldman'
+import { contactShade } from './kit'
 import type { UnitModel } from './types'
 
 const BUILDERS: Record<ClassId, () => UnitModel> = {
@@ -21,5 +22,11 @@ const BUILDERS: Record<ClassId, () => UnitModel> = {
  * @returns The class as a kit of named parts.
  */
 export function buildUnitModel(classId: ClassId): UnitModel {
-  return BUILDERS[classId]()
+  const model = BUILDERS[classId]()
+  // Contact shading gives every figure depth where it meets the ground and under its hat, shield and sack.
+  for (const part of [...Object.values(model.parts), model.knight]) {
+    contactShade(part.solid)
+    if (part.team) contactShade(part.team)
+  }
+  return model
 }

@@ -96,3 +96,32 @@ export function merge(pieces: BufferGeometry[]): BufferGeometry {
 export function triangleCount(geometry: BufferGeometry): number {
   return geometry.getAttribute('position').count / 3
 }
+
+/** Tuning of the baked contact shading: how dark the ground line gets, how high it fades out, and the floor. */
+export const CONTACT = { ground: 0.34, reach: 1.1, down: 0.26, floor: 0.5 } as const
+
+/**
+ * Bakes cheap ambient occlusion into a finished model's vertex colors: vertices near the ground are
+ * darker, fading out over the first stretch of height, and faces that look down (under hats, shields,
+ * sacks and bellies) are darker too. It gives every figure contact shading and form for free, with no
+ * extra triangles, textures or lights. The geometry is changed in place.
+ * Only call it on models that stand on the ground with their feet at y = 0 (figures, creatures,
+ * obstacles, chests), never on flat strips or on things that float or glow.
+ * @param geometry - A merged geometry with position, normal and color attributes.
+ * @param strength - How much of the effect to apply, 0 for none.
+ * @returns The same geometry.
+ */
+export function contactShade(geometry: BufferGeometry, strength: number = 1): BufferGeometry {
+  const position = geometry.getAttribute('position')
+  const normal = geometry.getAttribute('normal')
+  const color = geometry.getAttribute('color')
+  for (let i = 0; i < position.count; i++) {
+    const lift = Math.min(1, Math.max(0, position.getY(i) / CONTACT.reach))
+    const fade = 1 - lift * lift * (3 - 2 * lift)
+    const dark = CONTACT.ground * fade + CONTACT.down * Math.max(0, -normal.getY(i))
+    const k = Math.max(CONTACT.floor, 1 - strength * dark)
+    color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
+  }
+  color.needsUpdate = true
+  return geometry
+}

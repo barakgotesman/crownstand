@@ -2,7 +2,7 @@ import type { BufferGeometry } from 'three'
 import type { CreatureKind } from '../../config/match'
 import type { CreaturePart } from '../creaturePoses'
 import { MODEL_COLORS as C } from '@/styles/tokens'
-import { ball, box, cone, cyl, gem, merge, type Vec3 } from './kit'
+import { ball, box, cone, contactShade, cyl, gem, merge, type Vec3 } from './kit'
 
 /** One animated piece of a creature: its geometry and the point it swings from. */
 export interface CreatureModelPart {
@@ -218,5 +218,7 @@ const BUILDERS: Record<CreatureKind, () => CreatureModel> = {
  * @returns The creature as a kit of named parts.
  */
 export function buildCreatureModel(kind: CreatureKind): CreatureModel {
-  return BUILDERS[kind]()
+  const model = BUILDERS[kind]()
+  for (const part of Object.values(model.parts)) if (part) contactShade(part.geometry)
+  return model
 }

@@ -1,5 +1,5 @@
 import { MODEL_COLORS as C } from '@/styles/tokens'
-import { ball, box, cone, cyl, gem, merge, type Vec3 } from './kit'
+import { ball, box, cone, contactShade, cyl, gem, merge, type Vec3 } from './kit'
 import type { BufferGeometry } from 'three'
 
 /** Hinge of the chest lid: the back top edge. */
@@ -20,12 +20,12 @@ export function buildCoin(): BufferGeometry {
 
 /** The abandoned royal chest: a banded box on the ground. */
 export function buildChestBase(): BufferGeometry {
-  return merge([
+  return contactShade(merge([
     box(1.4, 0.6, 1.0, C.wood, { at: [0, 0.3, 0] }),
     box(0.14, 0.64, 1.06, C.ironDark, { at: [-0.5, 0.3, 0] }),
     box(0.14, 0.64, 1.06, C.ironDark, { at: [0.5, 0.3, 0] }),
     box(1.46, 0.1, 1.06, C.ironDark, { at: [0, 0.05, 0] }),
-  ])
+  ]))
 }
 
 /** The chest's hinged lid with its wax seal, drawn separately so it can rattle and flip. */

@@ -3,7 +3,7 @@ import type { BiomeId, BridgeKind, LandmarkKind, ObstacleKind } from '../../conf
 import type { MapWater } from '../../mapgen/types'
 import { MODEL_COLORS as C, SCENERY_COLORS } from '@/styles/tokens'
 import { hash } from '../noise'
-import { ball, box, cone, cyl, gem, merge } from './kit'
+import { ball, box, cone, contactShade, cyl, gem, merge } from './kit'
 
 /** Every color the world models use: the shared model colors plus the scenery colors. */
 const S = { ...C, ...SCENERY_COLORS }
@@ -174,7 +174,7 @@ const OBSTACLES: Record<ObstacleKind, () => BufferGeometry[]> = {
  * @param kind - Obstacle kind from the biome.
  */
 export function buildObstacle(kind: ObstacleKind): BufferGeometry {
-  return merge(OBSTACLES[kind]())
+  return contactShade(merge(OBSTACLES[kind]()))
 }
 
 /** A lit torch on a short pole: wood, an iron cup and a flame. */
@@ -291,7 +291,7 @@ const LANDMARKS: Record<LandmarkKind, () => BufferGeometry[]> = {
  * @param kind - Landmark kind from the biome.
  */
 export function buildLandmark(kind: LandmarkKind): BufferGeometry {
-  return merge(LANDMARKS[kind]())
+  return contactShade(merge(LANDMARKS[kind]()))
 }
 
 /** A flat disc of special ground, one unit in radius; it is scaled to each patch. */
