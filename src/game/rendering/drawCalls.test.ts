@@ -22,7 +22,7 @@ function drawCalls(group: Object3D): number {
 
 describe('draw-call budget', () => {
   it.each(BIOME_IDS)('keeps every rig together under the budget in %s', (biome) => {
-    const rigs = [new UnitRig(), new PropRig(), new MapRig(generateMap(5, biome)), new EffectsRig(), new WarbandRings(), new HealthBars()]
+    const rigs = [new UnitRig(), new PropRig(biome), new MapRig(generateMap(5, biome)), new EffectsRig(), new WarbandRings(), new HealthBars()]
     const total = rigs.reduce((sum, rig) => sum + drawCalls(rig.group), 0)
     expect(total).toBeLessThan(RIG_BUDGET)
     for (const rig of rigs) rig.dispose()

@@ -113,6 +113,17 @@ export const MODEL_COLORS = {
   willow: '#8fb36a',
   apple: '#cf4b3a',
   reed: '#9aa66a',
+  wolf: '#8a8174',
+  wolfDark: '#5b5348',
+  wolfBelly: '#cfc6b4',
+  rime: '#dfe9ee',
+  rimeDark: '#9db8c4',
+  wight: '#4a5a4c',
+  wightHood: '#33403a',
+  wightSkin: '#8d9a8a',
+  wightGlow: '#a8f0d0',
+  troll: '#9fb4bd',
+  trollDark: '#6f8590',
 } as const
 
 /** Ground, path, fog and special-ground colors of each biome. */

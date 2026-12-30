@@ -3,8 +3,10 @@ import type { BufferGeometry } from 'three'
 import { CLASS_IDS } from '@/game/config/classes'
 import { triangleCount } from '@/game/rendering/models/kit'
 import { buildUnitModel } from '@/game/rendering/models'
-import { buildBoarBody, buildBoarHead, buildChestBase, buildChestLid, buildCoin, buildImp } from '@/game/rendering/models/props'
+import { buildChestBase, buildChestLid, buildCoin } from '@/game/rendering/models/props'
+import { buildCreatureModel } from '@/game/rendering/models/creatures'
 import { PART_NAMES } from '@/game/rendering/models/types'
+import { CREATURES, type CreatureKind } from '@/game/config/match'
 
 /** Mobile budget for one unit, from the art direction. */
 const UNIT_TRIANGLES = 800
@@ -43,8 +45,22 @@ describe('prop and creature models', () => {
     expect(tris([buildChestBase(), buildChestLid()])).toBeLessThanOrEqual(300)
   })
 
-  it('keeps the Bog Imp inside the unit budget and the Cinder Boar under 2,000 triangles', () => {
-    expect(tris([buildImp()])).toBeLessThanOrEqual(UNIT_TRIANGLES)
-    expect(tris([buildBoarBody(), buildBoarHead()])).toBeLessThanOrEqual(2000)
+  it('keeps every wild creature inside its triangle budget: small ones like a unit, great beasts under 2,000', () => {
+    const great: CreatureKind[] = ['boar', 'frostTroll']
+    for (const kind of Object.keys(CREATURES) as CreatureKind[]) {
+      const total = Object.values(buildCreatureModel(kind).parts).reduce((sum, part) => sum + (part ? triangleCount(part.geometry) : 0), 0)
+      expect(total, kind).toBeLessThanOrEqual(great.includes(kind) ? 2000 : UNIT_TRIANGLES)
+    }
+  })
+
+  it('gives every creature a body, and the walkers legs or arms to swing', () => {
+    for (const kind of Object.keys(CREATURES) as CreatureKind[]) {
+      const { parts } = buildCreatureModel(kind)
+      expect(parts.body, kind).toBeDefined()
+    }
+    expect(buildCreatureModel('fieldWolf').parts.legsF).toBeDefined()
+    expect(buildCreatureModel('frostTroll').parts.armL).toBeDefined()
+    expect(buildCreatureModel('mireWight').parts.armR).toBeDefined()
+    expect(buildCreatureModel('imp').parts.ears).toBeDefined()
   })
 })

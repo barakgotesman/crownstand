@@ -41,7 +41,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const effects = useMemo(() => new EffectsRig(), [])
   const units = useMemo(() => new UnitRig(), [])
   const world = useMemo(() => new MapRig(controller.state.map), [controller])
-  const props = useMemo(() => new PropRig(), [])
+  const props = useMemo(() => new PropRig(controller.state.map.biome), [controller])
   const rings = useMemo(() => new WarbandRings(), [])
   const bars = useMemo(() => new HealthBars(), [])
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))

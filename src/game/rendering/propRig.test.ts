@@ -4,19 +4,26 @@ import { createMatch } from '@/game/engine/create'
 import { PropRig } from '@/game/rendering/propRig'
 
 describe('PropRig', () => {
-  it('draws every coin and chest, and a body and head for each creature', () => {
+  it('draws every coin and chest, and builds the creatures of the biome', () => {
     const state = createMatch({ seed: 9, playerClass: 'peddler' })
-    const rig = new PropRig()
+    const rig = new PropRig(state.map.biome)
     rig.draw(state, 0, 1 / 60)
 
-    const counts = (rig.group.children as InstancedMesh[]).map((mesh) => mesh.count)
-    const [coins, chestBases, chestLids, imps, boarBodies, boarHeads] = counts
-    expect(coins).toBe(state.coins.length)
-    expect(chestBases).toBe(state.chests.length)
-    expect(chestLids).toBe(state.chests.length)
-    expect(imps).toBe(state.creatures.filter((c) => c.kind === 'imp').length)
-    expect(boarBodies).toBe(state.creatures.filter((c) => c.kind === 'boar').length)
-    expect(boarHeads).toBe(boarBodies)
+    const [coins, chestBases, chestLids, ...creatureMeshes] = rig.group.children as InstancedMesh[]
+    expect(coins?.count).toBe(state.coins.length)
+    expect(chestBases?.count).toBe(state.chests.length)
+    expect(chestLids?.count).toBe(state.chests.length)
+    expect(creatureMeshes.length).toBeGreaterThan(4)
+    expect(creatureMeshes.some((mesh) => mesh.count > 0)).toBe(true)
+    rig.dispose()
+  })
+
+  it('builds the creature meshes from the first match when no biome is given', () => {
+    const state = createMatch({ seed: 9, playerClass: 'peddler' })
+    const rig = new PropRig()
+    expect(rig.group.children.length).toBe(3)
+    rig.draw(state, 0, 1 / 60)
+    expect(rig.group.children.length).toBeGreaterThan(3)
     rig.dispose()
   })
 
