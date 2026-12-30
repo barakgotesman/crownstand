@@ -22,8 +22,8 @@ function newSeed(): number {
 /** Match screen: the 3D arena, the steering pad and the HUD. */
 export function MatchScreen() {
   const go = useScreenStore((s) => s.go)
-  const { playerClass, seed, setSeed, setResult } = useSessionStore.getState()
-  const [controller] = useState(() => new MatchController(seed ?? newSeed(), playerClass))
+  const { playerClass, biome, seed, setSeed, setResult } = useSessionStore.getState()
+  const [controller] = useState(() => new MatchController(seed ?? newSeed(), playerClass, biome))
   const [snapshot, setSnapshot] = useState<HudSnapshot | null>(null)
   const finishing = useRef(false)
   const portraitPhone = usePortraitPhone()

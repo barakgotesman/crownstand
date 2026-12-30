@@ -1,4 +1,5 @@
 import { createBots, type Bots } from '@/game/ai/bot'
+import type { BiomeId } from '@/game/config/biomes'
 import type { ClassId } from '@/game/config/classes'
 import { MATCH } from '@/game/config/match'
 import { createMatch } from '@/game/engine/create'
@@ -15,6 +16,7 @@ export interface PlayerInput {
 /** What the result screen shows once the match is over. */
 export interface MatchResult {
   seed: number
+  biome: BiomeId
   /** 1 means the player won. */
   placement: number
   winnerName: string
@@ -47,9 +49,10 @@ export class MatchController {
   /**
    * @param seed - Match seed; the same seed gives the same arena and rivals.
    * @param playerClass - Class the player starts with.
+   * @param biome - Biome of the arena, or null to pick one from the seed.
    */
-  constructor(seed: number, playerClass: ClassId) {
-    this.state = createMatch({ seed, playerClass })
+  constructor(seed: number, playerClass: ClassId, biome: BiomeId | null) {
+    this.state = createMatch({ seed, playerClass, biome })
     this.bots = createBots(seed)
   }
 
@@ -104,6 +107,7 @@ export class MatchController {
     const winner = state.warbands.find((w) => w.id === state.winnerId)
     return {
       seed: state.seed,
+      biome: state.map.biome,
       placement: player?.placement || state.warbands.filter((w) => !w.routed).length,
       winnerName: winner?.name ?? '',
       secondsSurvived: Math.round(state.time),

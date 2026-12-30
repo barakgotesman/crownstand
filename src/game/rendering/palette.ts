@@ -56,4 +56,26 @@ export const MODEL_COLORS = {
   boarMane: '#2b1d17',
   tusk: '#efe6d0',
   ember: '#ff7a2e',
+  stone: '#9a9890',
+  stoneDark: '#6f6d68',
+  straw: '#d9b956',
+  bark: '#6b4a2f',
+  pine: '#3f6b45',
+  pineDark: '#2f5036',
+  snow: '#f1f6f8',
+  ice: '#bfe3ee',
+  iceDeep: '#8fc4d8',
+  char: '#2c2522',
+  ash: '#4c423d',
+  willow: '#8fb36a',
+  apple: '#cf4b3a',
+  reed: '#9aa66a',
+} as const
+
+/** Ground, path, fog and special-ground colors of each biome. Provisional until the design system. */
+export const BIOME_LOOK = {
+  kingsmead: { ground: '#6b8f4e', path: '#8d7b52', fog: '#a9c4d4', patch: { wheat: '#d9b956', mire: '#3e4a3a', ice: '#bfe3ee', embers: '#a8401c' } },
+  drownedAbbey: { ground: '#566b5a', path: '#6d6a58', fog: '#8e9fa0', patch: { wheat: '#d9b956', mire: '#3a4a3c', ice: '#bfe3ee', embers: '#a8401c' } },
+  wyrmpass: { ground: '#b9c7cc', path: '#8c8f8c', fog: '#c9d8e0', patch: { wheat: '#d9b956', mire: '#3e4a3a', ice: '#8fd0e6', embers: '#a8401c' } },
+  ashenKeep: { ground: '#4a3b35', path: '#5c4b42', fog: '#3a2a24', patch: { wheat: '#d9b956', mire: '#3e4a3a', ice: '#bfe3ee', embers: '#ff6a1f' } },
 } as const

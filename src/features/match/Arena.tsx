@@ -2,6 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, type Mesh } from 'three'
 import { EffectsRig } from '@/game/rendering/effectsRig'
+import { MapRig } from '@/game/rendering/mapRig'
+import { BIOME_LOOK } from '@/game/rendering/palette'
 import { PropRig } from '@/game/rendering/propRig'
 import type { GameEvent } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
@@ -25,6 +27,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const tideRef = useRef<Mesh>(null)
   const effects = useMemo(() => new EffectsRig(), [])
   const units = useMemo(() => new UnitRig(), [])
+  const world = useMemo(() => new MapRig(controller.state.map), [controller])
   const props = useMemo(() => new PropRig(), [])
   const camera = useThree((s) => s.camera)
 
@@ -42,8 +45,9 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       units.dispose()
       props.dispose()
       effects.dispose()
+      world.dispose()
     },
-    [units, props, effects],
+    [units, props, effects, world],
   )
 
   useFrame(({ camera: view }, delta) => {
@@ -80,18 +84,19 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   })
 
   const arenaRadius = controller.state.arenaRadius
+  const look = BIOME_LOOK[controller.state.map.biome]
 
   return (
     <>
-      <color attach="background" args={['#241a14']} />
-      <fog attach="fog" args={['#241a14', 45, 95]} />
+      <color attach="background" args={[look.fog]} />
+      <fog attach="fog" args={[look.fog, 45, 95]} />
       <ambientLight intensity={0.9} />
       <directionalLight position={[20, 40, 10]} intensity={1.6} />
 
       {/* Ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[arenaRadius + 2, 64]} />
-        <meshStandardMaterial color="#6b8f4e" flatShading />
+        <meshStandardMaterial color={look.ground} flatShading />
       </mesh>
 
       {/* The Cinder Tide: a translucent band that starts at the circle edge and runs outward. */}
@@ -100,6 +105,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
         <meshBasicMaterial color="#ff5a1f" transparent opacity={0.55} depthWrite={false} />
       </mesh>
 
+      <primitive object={world.group} />
       <primitive object={units.group} />
       <primitive object={props.group} />
       <primitive object={effects.group} />
