@@ -114,7 +114,7 @@ export class DustRig {
     const behind = 0.35
     const x = pos.x - dirX * behind
     const z = pos.z - dirZ * behind
-    this.puffs.spawn(this.make(x, 0.15, z, -dirX * 0.6, 0.55, -dirZ * 0.6, 0.45 * this.lifeScale, 0.22 * big, 0.65 * big, this.look.dust0, this.look.dust1, -0.3, 0.5))
+    this.puffs.spawn(this.make(x, 0.15, z, -dirX * 0.6, 0.55, -dirZ * 0.6, 0.5 * this.lifeScale, 0.36 * big, 1.05 * big, this.look.dust0, this.look.dust1, -0.3, 0.5))
     this.count++
 
     if (this.count % FLECK_EVERY === 0) {

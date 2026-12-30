@@ -120,3 +120,16 @@ describe('DustRig', () => {
     rig.dispose()
   })
 })
+
+describe('effects budget', () => {
+  it('keeps the dust and the event effects together to a handful of draw calls', async () => {
+    const { EffectsRig } = await import('./effectsRig')
+    const world = walking(4)
+    const dust = new DustRig(world.state.map)
+    const effects = new EffectsRig()
+    // One mesh per pool or legacy shape; the whole scene shares a budget of about 120 (see drawCalls.test.ts).
+    expect(dust.group.children.length + effects.group.children.length).toBeLessThanOrEqual(10)
+    dust.dispose()
+    effects.dispose()
+  })
+})
