@@ -36,7 +36,8 @@ describe('generateMap', () => {
 
   it('never uses Math.random', () => {
     const dir = 'src/game/mapgen'
-    for (const file of readdirSync(dir)) {
+    // Test files sit in the same folder and name Math.random in order to check for it.
+    for (const file of readdirSync(dir).filter((name) => !name.endsWith('.test.ts'))) {
       expect(readFileSync(`${dir}/${file}`, 'utf8')).not.toContain('Math.random')
     }
   })
