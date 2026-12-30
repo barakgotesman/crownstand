@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CAMERA,
+  cameraPose,
+  damp,
+  frameDistance,
+  initCamera,
+  lookAhead,
+  stepCamera,
+  type CameraInput,
+} from '@/game/rendering/camera'
+
+/** The distance the old, too-far camera sat at (height 22, back 15). */
+const OLD_DISTANCE = Math.hypot(22, 15)
+
+const base: CameraInput = {
+  leader: { x: 4, z: -3 },
+  velocity: { x: 0, z: 0 },
+  units: 1,
+  spread: 0,
+  fighting: false,
+  aspect: 2.1,
+  reducedMotion: false,
+}
+
+describe('frameDistance', () => {
+  it('sits much closer than the old camera, so units read larger', () => {
+    expect(frameDistance(base)).toBeLessThan(OLD_DISTANCE * 0.6)
+    expect(frameDistance({ ...base, units: 8 })).toBeLessThan(OLD_DISTANCE * 0.85)
+  })
+
+  it('grows with the warband, in a fight and with spread, but never past the maximum', () => {
+    expect(frameDistance({ ...base, units: 5 })).toBeGreaterThan(frameDistance(base))
+    expect(frameDistance({ ...base, fighting: true })).toBeGreaterThan(frameDistance(base))
+    expect(frameDistance({ ...base, spread: 4 })).toBeGreaterThan(frameDistance(base))
+    expect(frameDistance({ ...base, units: 99, fighting: true, spread: 99, aspect: 0.5 })).toBe(CAMERA.maxDistance)
+  })
+
+  it('pulls back on a narrow screen and not on a wide one', () => {
+    expect(frameDistance({ ...base, aspect: 1.2 })).toBeGreaterThan(frameDistance(base))
+    expect(frameDistance({ ...base, aspect: 2.4 })).toBe(frameDistance({ ...base, aspect: 2.1 }))
+  })
+
+  it('does not widen for fights or spread when motion is reduced', () => {
+    const calm = frameDistance({ ...base, reducedMotion: true })
+    expect(frameDistance({ ...base, reducedMotion: true, fighting: true, spread: 6 })).toBe(calm)
+  })
+})
+
+describe('lookAhead', () => {
+  it('looks along the walking direction in proportion to speed', () => {
+    const slow = lookAhead({ x: 1, z: 0 })
+    const quick = lookAhead({ x: 3, z: 0 })
+    expect(slow.x).toBeGreaterThan(0)
+    expect(quick.x).toBeGreaterThan(slow.x)
+    expect(lookAhead({ x: 0, z: -2 }).z).toBeLessThan(0)
+  })
+
+  it('never looks further ahead than the maximum', () => {
+    const far = lookAhead({ x: 40, z: 30 })
+    expect(Math.hypot(far.x, far.z)).toBeCloseTo(CAMERA.lookAheadMax)
+    expect(lookAhead({ x: 0, z: 0 })).toEqual({ x: 0, z: 0 })
+  })
+})
+
+describe('damp', () => {
+  it('blends by the same amount at any frame rate', () => {
+    const oneStep = damp(7, 1 / 30)
+    const twoSteps = 1 - (1 - damp(7, 1 / 60)) ** 2
+    expect(twoSteps).toBeCloseTo(oneStep)
+  })
+
+  it('stays between 0 and 1 and does nothing at zero time', () => {
+    expect(damp(7, 0)).toBe(0)
+    expect(damp(7, 100)).toBeLessThanOrEqual(1)
+    expect(damp(7, -1)).toBe(0)
+  })
+})
+
+describe('stepCamera', () => {
+  it('starts exactly on the warband', () => {
+    const state = initCamera(base)
+    expect(state.x).toBe(base.leader.x)
+    expect(state.z).toBe(base.leader.z)
+    expect(state.distance).toBe(frameDistance(base))
+  })
+
+  it('catches up with a moving warband without overshooting it', () => {
+    const state = initCamera(base)
+    const moved = { ...base, leader: { x: 20, z: -3 } }
+    let last = state.x
+    for (let i = 0; i < 240; i++) {
+      stepCamera(state, moved, 1 / 60)
+      expect(state.x).toBeGreaterThanOrEqual(last)
+      expect(state.x).toBeLessThanOrEqual(20 + 1e-9)
+      last = state.x
+    }
+    expect(state.x).toBeCloseTo(20, 0)
+  })
+
+  it('leads a walking warband and settles back when it stops', () => {
+    const state = initCamera(base)
+    for (let i = 0; i < 180; i++) stepCamera(state, { ...base, velocity: { x: 4, z: 0 } }, 1 / 60)
+    expect(state.x).toBeGreaterThan(base.leader.x + 1)
+    for (let i = 0; i < 600; i++) stepCamera(state, base, 1 / 60)
+    expect(state.x).toBeCloseTo(base.leader.x, 1)
+  })
+
+  it('does not lead when motion is reduced', () => {
+    const state = initCamera({ ...base, reducedMotion: true })
+    for (let i = 0; i < 180; i++) stepCamera(state, { ...base, reducedMotion: true, velocity: { x: 4, z: 0 } }, 1 / 60)
+    expect(state.x).toBeCloseTo(base.leader.x, 5)
+  })
+
+  it('reaches the same place at 30 and at 120 frames per second', () => {
+    const run = (fps: number): number => {
+      const state = initCamera(base)
+      const moved = { ...base, leader: { x: 12, z: 6 } }
+      for (let i = 0; i < fps; i++) stepCamera(state, moved, 1 / fps)
+      return state.x
+    }
+    expect(run(30)).toBeCloseTo(run(120), 5)
+  })
+
+  it('eases the distance when the framing changes', () => {
+    const state = initCamera(base)
+    const crowded = { ...base, units: 8 }
+    stepCamera(state, crowded, 1 / 60)
+    expect(state.distance).toBeGreaterThan(frameDistance(base))
+    expect(state.distance).toBeLessThan(frameDistance(crowded))
+  })
+})
+
+describe('cameraPose', () => {
+  it('sits behind and above the aim point at the set distance', () => {
+    const state = initCamera(base)
+    const { position, target } = cameraPose(state)
+    expect(target).toEqual({ x: state.x, y: 0, z: state.z })
+    expect(position.x).toBe(state.x)
+    expect(position.y).toBeGreaterThan(0)
+    expect(position.z).toBeGreaterThan(state.z)
+    const dist = Math.hypot(position.y - target.y, position.z - target.z)
+    expect(dist).toBeCloseTo(state.distance)
+  })
+})

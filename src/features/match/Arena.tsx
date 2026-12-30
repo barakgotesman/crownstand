@@ -1,16 +1,26 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { MathUtils, type Mesh } from 'three'
+import { MathUtils, PerspectiveCamera, type Mesh } from 'three'
+import { MATCH } from '@/game/config/match'
+import { CAMERA, cameraPose, initCamera, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { EffectsRig } from '@/game/rendering/effectsRig'
 import { MapRig } from '@/game/rendering/mapRig'
 import { BIOME_LOOK, UI_COLORS } from '@/styles/tokens'
 import { PropRig } from '@/game/rendering/propRig'
-import type { GameEvent } from '@/game/engine/types'
+import type { GameEvent, Warband } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
 import { PLAYER_ID, type MatchController } from './matchController'
 
-/** Camera offset from the followed warband: high and slightly behind, like a war table. Close enough to read units on a short landscape screen. */
-const CAMERA_OFFSET = { y: 22, z: 15 }
+/** Seconds the camera stays widened after the last blow near the warband. */
+const FIGHT_HOLD = 1.2
+/** A blow this close to the leader counts as a fight the camera should show. */
+const FIGHT_RADIUS = 9
+
+/** The warband the camera follows: the player's, or the first one still standing once routed. */
+function focusOf(warbands: Warband[]): Warband | undefined {
+  const player = warbands[PLAYER_ID]
+  return player?.routed ? warbands.find((w) => !w.routed) : player
+}
 
 interface ArenaProps {
   controller: MatchController
@@ -29,15 +39,21 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const units = useMemo(() => new UnitRig(), [])
   const world = useMemo(() => new MapRig(controller.state.map), [controller])
   const props = useMemo(() => new PropRig(), [])
-  const camera = useThree((s) => s.camera)
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
+  const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const rig = useRef<CameraState | null>(null)
+  const fightLeft = useRef(0)
 
-  // Start the camera on the player so there is no swoop on the first frame.
-  useEffect(() => {
-    const leader = controller.state.warbands[PLAYER_ID]?.leader
-    if (!leader) return
-    camera.position.set(leader.x, CAMERA_OFFSET.y, leader.z + CAMERA_OFFSET.z)
-    camera.lookAt(leader.x, 0, leader.z)
-  }, [camera, controller])
+  /** What the camera needs to frame the followed warband this frame. */
+  const cameraInput = (warband: Warband, leaderX: number, leaderZ: number, fighting: boolean): CameraInput => ({
+    leader: { x: leaderX, z: leaderZ },
+    velocity: { x: (warband.leader.x - warband.prevLeader.x) / MATCH.dt, z: (warband.leader.z - warband.prevLeader.z) / MATCH.dt },
+    units: warband.units.length,
+    spread: warband.units.reduce((far, u) => Math.max(far, Math.hypot(u.pos.x - warband.leader.x, u.pos.z - warband.leader.z)), 0),
+    fighting,
+    aspect,
+    reducedMotion,
+  })
 
   // Free the models' geometry and materials when the match ends.
   useEffect(
@@ -54,6 +70,9 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     const events = controller.advance(delta)
     onEvents?.(events)
     units.observe(events)
+    const near = focusOf(controller.state.warbands)?.leader
+    if (near && events.some((e) => e.type === 'attack' && Math.hypot(e.to.x - near.x, e.to.z - near.z) < FIGHT_RADIUS)) fightLeft.current = FIGHT_HOLD
+    fightLeft.current = Math.max(0, fightLeft.current - delta)
     effects.spawn(events)
 
     const { state, alpha } = controller
@@ -68,18 +87,25 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       tide.scale.set(r, r, 1)
     }
 
-    // Follow the player's leader point, or the first warband still standing if routed.
-    const focus = state.warbands[PLAYER_ID]?.routed
-      ? state.warbands.find((w) => !w.routed)
-      : state.warbands[PLAYER_ID]
+    // Set the lens once; later frames only follow the warband.
+    if (view instanceof PerspectiveCamera && view.fov !== CAMERA.fov) {
+      view.fov = CAMERA.fov
+      view.near = CAMERA.near
+      view.far = CAMERA.far
+      view.updateProjectionMatrix()
+    }
+
+    // Follow the warband smoothly; the camera math lives in the pure camera module.
+    const focus = focusOf(state.warbands)
     if (focus) {
       const x = MathUtils.lerp(focus.prevLeader.x, focus.leader.x, alpha)
       const z = MathUtils.lerp(focus.prevLeader.z, focus.leader.z, alpha)
-      const follow = 1 - Math.exp(-delta * 6)
-      view.position.x = MathUtils.lerp(view.position.x, x, follow)
-      view.position.z = MathUtils.lerp(view.position.z, z + CAMERA_OFFSET.z, follow)
-      view.position.y = CAMERA_OFFSET.y
-      view.lookAt(view.position.x, 0, view.position.z - CAMERA_OFFSET.z)
+      const input = cameraInput(focus, x, z, fightLeft.current > 0)
+      const current = rig.current ?? (rig.current = initCamera(input))
+      stepCamera(current, input, delta)
+      const pose = cameraPose(current)
+      view.position.set(pose.position.x, pose.position.y, pose.position.z)
+      view.lookAt(pose.target.x, pose.target.y, pose.target.z)
     }
   })
 
