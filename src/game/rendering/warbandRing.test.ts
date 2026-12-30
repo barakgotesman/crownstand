@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { InstancedMesh } from 'three'
+import { InstancedMesh, Mesh, ShaderMaterial } from 'three'
+import { MATCH } from '@/game/config/match'
 import { createMatch } from '@/game/engine/create'
-import { fitCircle, followCircle, WarbandRings } from '@/game/rendering/warbandRing'
+import { fitCircle, followCircle, followMeter, meterBreathes, meterColor, WarbandRings } from '@/game/rendering/warbandRing'
+import { UI_COLORS } from '@/styles/tokens'
 
 describe('fitCircle', () => {
   it('centers on the units and reaches the outermost one with some room to spare', () => {
@@ -55,6 +57,81 @@ describe('WarbandRings', () => {
     victim.units = []
     rig.draw(state, 1 / 60, 0)
     expect(counts(rig)[0]).toBe(state.warbands.length - 1)
+    rig.dispose()
+  })
+})
+
+describe('sprint meter helpers', () => {
+  it('glides toward the meter without overshooting, at any frame rate', () => {
+    const slow = followMeter(0, 1, 0.2)
+    const fast = followMeter(followMeter(0, 1, 0.1), 1, 0.1)
+    expect(slow).toBeGreaterThan(0)
+    expect(slow).toBeLessThan(1)
+    expect(fast).toBeCloseTo(slow, 5)
+    expect(followMeter(0.5, 0.5, 0.016)).toBe(0.5)
+    expect(followMeter(1, 0, 10)).toBeGreaterThanOrEqual(0)
+  })
+
+  it('is gold while sprinting, fire-red when too low to start one, and white otherwise', () => {
+    expect(meterColor(0.8, true)).toBe(UI_COLORS.gold)
+    expect(meterColor(MATCH.marchResume - 0.01, false)).toBe(UI_COLORS.fire)
+    expect(meterColor(MATCH.marchResume + 0.01, false)).toBe('#ffffff')
+    expect(meterColor(0.1, true)).toBe(UI_COLORS.gold)
+  })
+
+  it('breathes only when full and never with reduced motion', () => {
+    expect(meterBreathes(1, false)).toBe(true)
+    expect(meterBreathes(0.9, false)).toBe(false)
+    expect(meterBreathes(1, true)).toBe(false)
+  })
+})
+
+describe('the player circle as a sprint meter', () => {
+  /** The single arc mesh: the only plain Mesh in the rig. */
+  const arcOf = (rig: WarbandRings): Mesh => {
+    const arc = rig.group.children.find((c) => c instanceof Mesh && !(c instanceof InstancedMesh))
+    if (!(arc instanceof Mesh)) throw new Error('no arc')
+    return arc
+  }
+  const fillOf = (arc: Mesh): number => {
+    const material = arc.material
+    if (!(material instanceof ShaderMaterial)) throw new Error('arc is not a shader mesh')
+    return material.uniforms.uFill?.value as number
+  }
+
+  it('shows an arc as long as the March meter, gliding down while marching and back up while recharging', () => {
+    const state = createMatch({ seed: 6, playerClass: 'herbalist' })
+    const player = state.warbands[0]
+    if (!player) throw new Error('no player')
+    const rig = new WarbandRings()
+    const arc = arcOf(rig)
+
+    rig.draw(state, 1 / 60, 0)
+    expect(arc.visible).toBe(true)
+    expect(fillOf(arc)).toBeCloseTo(1, 1)
+
+    player.march = 0.2
+    player.marching = true
+    for (let i = 0; i < 60; i++) rig.draw(state, 1 / 60, i / 60)
+    expect(fillOf(arc)).toBeCloseTo(0.2, 1)
+
+    player.march = 0.9
+    player.marching = false
+    for (let i = 0; i < 60; i++) rig.draw(state, 1 / 60, i / 60)
+    expect(fillOf(arc)).toBeCloseTo(0.9, 1)
+    rig.dispose()
+  })
+
+  it('hides the arc once the player is routed', () => {
+    const state = createMatch({ seed: 6, playerClass: 'herbalist' })
+    const player = state.warbands[0]
+    if (!player) throw new Error('no player')
+    const rig = new WarbandRings()
+    rig.draw(state, 1 / 60, 0)
+    player.routed = true
+    player.units = []
+    rig.draw(state, 1 / 60, 0)
+    expect(arcOf(rig).visible).toBe(false)
     rig.dispose()
   })
 })

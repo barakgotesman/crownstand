@@ -4,14 +4,17 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
   Quaternion,
   RingGeometry,
+  ShaderMaterial,
   Vector3,
   type BufferGeometry,
 } from 'three'
+import { MATCH } from '../config/match'
 import type { GameState, Vec2 } from '../engine/types'
-import { PLAYER_RING_COLOR, WARBAND_COLORS } from '@/styles/tokens'
+import { PLAYER_RING_COLOR, UI_COLORS, WARBAND_COLORS } from '@/styles/tokens'
 
 /** A circle on the ground. */
 export interface Circle {
@@ -30,6 +33,16 @@ const FOLLOW_RATE = 8
 const HEIGHT = 0.08
 /** Most circles at once: ten warbands and the player's extra ring. */
 const CAPACITY = 12
+
+/** How quickly the sprint arc glides to the meter's value; the engine only updates it 30 times a second. */
+const METER_RATE = 14
+/** Meter at or above this counts as full, which makes the arc breathe. */
+const FULL = 0.999
+const NORMAL_COLOR = PLAYER_RING_COLOR
+/** The arc while the sprint is running: gold, so spending it is visible. */
+const MARCHING_COLOR = UI_COLORS.gold
+/** The arc while too low to start a sprint: fire-red. */
+const LOW_COLOR = UI_COLORS.fire
 
 const matrix = new Matrix4()
 const position = new Vector3()
@@ -67,8 +80,66 @@ export function followCircle(from: Circle | undefined, to: Circle, delta: number
 }
 
 /**
+ * Moves the sprint arc toward the meter's value, independent of frame rate, so it glides like a
+ * loader instead of stepping with the simulation.
+ * @param from - Fraction currently shown, 0 to 1.
+ * @param to - The meter's real value, 0 to 1.
+ * @param delta - Frame time in seconds.
+ */
+export function followMeter(from: number, to: number, delta: number): number {
+  const k = 1 - Math.exp(-delta * METER_RATE)
+  return Math.min(1, Math.max(0, from + (to - from) * k))
+}
+
+/**
+ * Chooses the color of the sprint arc: gold while a sprint is running, fire-red while the meter
+ * is too low to start one, and bright white otherwise (filling back up, or full).
+ * @param fraction - Meter value, 0 to 1.
+ * @param marching - Whether the warband is sprinting now.
+ * @returns A CSS color from the design tokens.
+ */
+export function meterColor(fraction: number, marching: boolean): string {
+  if (marching) return MARCHING_COLOR
+  return fraction < MATCH.marchResume ? LOW_COLOR : NORMAL_COLOR
+}
+
+/**
+ * Whether the arc should gently breathe: only when the meter is full, to say "ready", and never
+ * when the player wants less motion.
+ * @param fraction - Meter value, 0 to 1.
+ * @param reducedMotion - True when motion should be kept to a minimum.
+ */
+export function meterBreathes(fraction: number, reducedMotion: boolean): boolean {
+  return fraction >= FULL && !reducedMotion
+}
+
+const VERTEX = `
+varying vec2 vLocal;
+void main() {
+  vLocal = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`
+
+/** Keeps the part of a ring that lies within `uFill` of a full turn, starting at the top and running clockwise. */
+const FRAGMENT = `
+uniform float uFill;
+uniform vec3 uColor;
+uniform float uOpacity;
+varying vec2 vLocal;
+void main() {
+  float turn = atan(vLocal.x, vLocal.y);
+  if (turn < 0.0) turn += 6.2831853;
+  if (turn / 6.2831853 > uFill) discard;
+  gl_FragColor = vec4(uColor, uOpacity);
+  #include <colorspace_fragment>
+}
+`
+
+/**
  * Draws one circle on the floor under each warband, in the team's color: a soft tinted disc with a
- * clear edge. The player's warband also gets a brighter outer ring that breathes. One circle per
+ * clear edge. The player's warband also gets an outer ring that doubles as the sprint meter: a dim
+ * track with a bright arc filling clockwise from the top as the March meter recharges.
  * warband, not per figure, so it is easy to see which units belong together.
  * It owns its geometry and must be disposed.
  */
@@ -79,8 +150,29 @@ export class WarbandRings {
   private readonly materials: MeshBasicMaterial[] = []
   private readonly discs = this.mesh(new CircleGeometry(1, 40), 0.2)
   private readonly edges = this.mesh(new RingGeometry(0.93, 1, 48), 0.95)
-  private readonly halo = this.mesh(new RingGeometry(1.04, 1.16, 48), 0.9)
+  private readonly halo = this.mesh(new RingGeometry(1.04, 1.16, 48), 0.14)
+  /** Uniform values, kept here so each frame sets them directly. */
+  private readonly arcFill = { value: 1 }
+  private readonly arcColor = { value: new Color(NORMAL_COLOR) }
+  private readonly arcMaterial = new ShaderMaterial({
+    uniforms: { uFill: this.arcFill, uColor: this.arcColor, uOpacity: { value: 0.95 } },
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+  })
+  private readonly arc = new Mesh(new RingGeometry(1.04, 1.16, 64), this.arcMaterial)
+  private readonly reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  /** The arc fraction on screen right now, gliding toward the meter. */
+  private shown = 1
   private readonly circles = new Map<number, Circle>()
+
+  constructor() {
+    this.arc.frustumCulled = false
+    this.arc.renderOrder = 2
+    this.arc.visible = false
+    this.group.add(this.arc)
+  }
 
   /** Takes ownership of a geometry and draws it as an instanced, see-through, unlit mesh. */
   private mesh(geometry: BufferGeometry, opacity: number): InstancedMesh {
@@ -104,6 +196,7 @@ export class WarbandRings {
   draw(state: GameState, delta: number, time: number): void {
     let count = 0
     let halos = 0
+    this.arc.visible = false
     for (const warband of state.warbands) {
       if (warband.routed || warband.units.length === 0) {
         this.circles.delete(warband.id)
@@ -121,13 +214,27 @@ export class WarbandRings {
       count++
 
       if (warband.isPlayer) {
-        this.place(this.halo, halos, circle, 1 + Math.sin(time * 3) * 0.03)
+        this.place(this.halo, halos, circle, 1)
         this.halo.setColorAt(halos++, tint.set(PLAYER_RING_COLOR))
+        this.drawMeter(circle, warband.march, warband.marching, delta, time)
       }
     }
     this.commit(this.discs, count)
     this.commit(this.edges, count)
     this.commit(this.halo, halos)
+  }
+
+  /** Sets the sprint arc over the player's circle: its length is the March meter. */
+  private drawMeter(circle: Circle, meter: number, marching: boolean, delta: number, time: number): void {
+    this.shown = followMeter(this.shown, meter, delta)
+    const breathe = meterBreathes(this.shown, this.reducedMotion) ? 1 + Math.sin(time * 3) * 0.03 : 1
+    const r = circle.r * breathe
+    this.arc.position.set(circle.x, HEIGHT + 0.01, circle.z)
+    this.arc.quaternion.copy(turn)
+    this.arc.scale.set(r, r, 1)
+    this.arcFill.value = this.shown
+    this.arcColor.value.set(meterColor(meter, marching))
+    this.arc.visible = true
   }
 
   /** Writes a circle's transform: lying flat, at its spot, as wide as its radius. */
@@ -147,6 +254,8 @@ export class WarbandRings {
   dispose(): void {
     for (const geometry of this.geometries) geometry.dispose()
     for (const material of this.materials) material.dispose()
-    for (const child of this.group.children) (child as InstancedMesh).dispose()
+    this.arc.geometry.dispose()
+    this.arcMaterial.dispose()
+    for (const child of this.group.children) if (child instanceof InstancedMesh) child.dispose()
   }
 }
