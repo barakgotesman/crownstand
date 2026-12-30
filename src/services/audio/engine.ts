@@ -159,7 +159,10 @@ export class AudioEngine {
     this.cancelStop = null
     this.musicWanted = true
     this.phase = phase
-    if (this.prepared) this.beginMusic()
+    if (!this.prepared) return
+    // If a fade-out was under way (the screen remounted), bring the layers back up instead.
+    if (this.musicPlaying) this.applyLevels(CROSSFADE_MS)
+    else this.beginMusic()
   }
 
   /**

@@ -249,6 +249,34 @@ describe('AudioEngine music', () => {
   })
 })
 
+describe('AudioEngine remounting', () => {
+  it('brings the music back when it is asked for again during a fade out, without stopping it', async () => {
+    const h = await ready()
+    h.engine.startMusic('calm')
+    h.engine.stopMusic(500)
+    expect(h.layer('calm').last('fade')?.[2]).toBe(0)
+
+    // The match screen mounted again before the fade finished.
+    h.engine.startMusic('calm')
+    expect(h.layer('calm').last('fade')?.slice(1, 3)).toEqual([0, 0.3])
+    // The pending stop was cancelled, so the real clock never runs it.
+    expect(h.timers[0]?.cancelled).toBe(true)
+    expect(h.layer('calm').count('stop')).toBe(0)
+    expect(h.layer('calm').count('play')).toBe(1)
+  })
+
+  it('survives the mount, unmount, mount of a development double render', async () => {
+    const h = await ready()
+    h.engine.startMusic('calm')
+    h.engine.stopMusic()
+    h.engine.startMusic('calm')
+    h.engine.stopMusic()
+    h.engine.startMusic('calm')
+    expect(h.layer('calm').last('fade')?.[2]).toBe(0.3)
+    expect(h.layer('tension').last('fade')?.[2]).toBe(0)
+  })
+})
+
 describe('AudioEngine cleanup', () => {
   it('unloads every sound, frees every generated file and forgets the unlock', async () => {
     const h = await ready()
