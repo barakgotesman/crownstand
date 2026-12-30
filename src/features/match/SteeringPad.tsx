@@ -20,14 +20,13 @@ interface SteeringPadProps {
 }
 
 /**
- * A floating joystick that appears where the left thumb lands, plus keyboard steering on desktop.
- * On touch screens it covers the left 60% so the right thumb stays free for the buttons.
+ * An invisible floating joystick: wherever the left thumb lands becomes the center, and dragging
+ * steers. Nothing is drawn, since touching the screen to move is obvious. Keyboard steering works
+ * on desktop. On touch screens it covers the left 60% so the right thumb stays free for the buttons.
  * It only tells the controller where to steer; the simulation reads that each step.
  * @param props - The match to steer.
  */
 export function SteeringPad({ controller }: SteeringPadProps) {
-  const baseRef = useRef<HTMLDivElement>(null)
-  const knobRef = useRef<HTMLDivElement>(null)
   const origin = useRef<{ id: number; x: number; y: number } | null>(null)
 
   useEffect(() => {
@@ -68,20 +67,10 @@ export function SteeringPad({ controller }: SteeringPadProps) {
     }
   }, [controller])
 
-  const show = (x: number, y: number, dx: number, dy: number, visible: boolean): void => {
-    const base = baseRef.current
-    const knob = knobRef.current
-    if (!base || !knob) return
-    base.style.opacity = visible ? '1' : '0'
-    base.style.transform = `translate(${x - JOYSTICK_RADIUS}px, ${y - JOYSTICK_RADIUS}px)`
-    knob.style.transform = `translate(${dx}px, ${dy}px)`
-  }
-
   const onDown = (e: PointerEvent<HTMLDivElement>): void => {
     if (origin.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
     origin.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
-    show(e.clientX, e.clientY, 0, 0, true)
   }
 
   const onMove = (e: PointerEvent<HTMLDivElement>): void => {
@@ -92,14 +81,12 @@ export function SteeringPad({ controller }: SteeringPadProps) {
     const length = Math.hypot(dx, dy)
     const k = length > JOYSTICK_RADIUS ? JOYSTICK_RADIUS / length : 1
     controller.steer((dx * k) / JOYSTICK_RADIUS, (dy * k) / JOYSTICK_RADIUS)
-    show(start.x, start.y, dx * k, dy * k, true)
   }
 
   const onUp = (e: PointerEvent<HTMLDivElement>): void => {
     if (origin.current?.id !== e.pointerId) return
     origin.current = null
     controller.steer(0, 0)
-    show(0, 0, 0, 0, false)
   }
 
   return (
@@ -109,13 +96,6 @@ export function SteeringPad({ controller }: SteeringPadProps) {
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onUp}
-    >
-      <div
-        ref={baseRef}
-        className="pointer-events-none absolute top-0 left-0 h-28 w-28 rounded-full border-2 border-white/40 bg-white/10 opacity-0"
-      >
-        <div ref={knobRef} className="absolute top-1/2 left-1/2 -mt-6 -ml-6 h-12 w-12 rounded-full bg-white/60" />
-      </div>
-    </div>
+    />
   )
 }

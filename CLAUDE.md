@@ -218,7 +218,7 @@ The screen is wide and short, so keep the middle clear and use the corners.
 
 - **Top corners:** time until the Tide moves and warbands left on the left; coin with next chest price and the leave button on the right.
 - **Edges:** arrows toward nearby warbands and toward safety when outside the circle.
-- **Left half:** floating joystick that appears where the left thumb lands.
+- **Left side:** an invisible floating joystick: wherever the left thumb lands becomes the center and dragging steers. Nothing is drawn, because touching the screen to move is obvious.
 - **Bottom-right corner, within right-thumb reach:** March and Relic buttons.
 - **Bottom center:** compact warband strip with class icon, count and health. It must not cover the warband.
 
