@@ -19,11 +19,11 @@ export interface ClassStats {
 
 /** Base (rank 1) stats per class. */
 export const CLASS_STATS: Record<ClassId, ClassStats> = {
-  shieldman: { hp: 60, damage: 6, range: 1.8, cooldown: 0.9, splash: 0, heal: 0, bonusCoinChance: 0, taunt: 2 },
+  shieldman: { hp: 52, damage: 6, range: 1.8, cooldown: 0.9, splash: 0, heal: 0, bonusCoinChance: 0, taunt: 2 },
   longbowman: { hp: 28, damage: 7, range: 9, cooldown: 1.1, splash: 0, heal: 0, bonusCoinChance: 0, taunt: 0 },
   alchemist: { hp: 26, damage: 8, range: 6.5, cooldown: 1.8, splash: 2.2, heal: 0, bonusCoinChance: 0, taunt: 0 },
   herbalist: { hp: 30, damage: 2, range: 5, cooldown: 1.2, splash: 0, heal: 7, bonusCoinChance: 0, taunt: 0 },
-  peddler: { hp: 32, damage: 3, range: 1.6, cooldown: 0.5, splash: 0, heal: 0, bonusCoinChance: 0.2, taunt: 0 },
+  peddler: { hp: 36, damage: 4, range: 1.6, cooldown: 0.5, splash: 0, heal: 0, bonusCoinChance: 0.2, taunt: 0 },
 }
 
 /** Health and damage gained per rank above 1. */

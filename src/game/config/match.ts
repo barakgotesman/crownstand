@@ -60,8 +60,8 @@ export const TIDE = {
 
 /** Wild creature stats. */
 export const CREATURES = {
-  imp: { hp: 8, damage: 2, cooldown: 1, speed: 3, aggro: 6, reach: 1.4, dropValue: 2 },
-  boar: { hp: 80, damage: 7, cooldown: 1.4, speed: 3.5, aggro: 7, reach: 2, dropValue: 10 },
+  imp: { hp: 8, damage: 1.5, cooldown: 1, speed: 3, aggro: 5, reach: 1.4, dropValue: 2 },
+  boar: { hp: 80, damage: 6, cooldown: 1.4, speed: 3.5, aggro: 6, reach: 2, dropValue: 10 },
 } as const
 
 /** Names of the ten warbands. */
