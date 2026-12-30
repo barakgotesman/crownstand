@@ -161,39 +161,6 @@ export const TIDE_LOOK = {
   emberHot: '#ffe08a',
 } as const
 
-/**
- * The painted surface of each biome's ground. The faceted ground mixes `base`, `light` and `dark` in
- * broad soft patches, sprinkles `accent` here and there, wears `dirt` along the paths and darkens to
- * `rim` at the edge of the diorama; `wet` tints the banks of rivers; `soil`, `rock` and `table`
- * paint the rim of the diorama and the war table it stands on.
- */
-export const GROUND_LOOK = {
-  kingsmead: { base: '#72b04a', light: '#a4d45c', dark: '#4e9040', accent: '#d8c45a', dirt: '#b08f58', wet: '#4f7f3c', rim: '#3d7a35', soil: '#7a5638', rock: '#8d867a', table: '#6b4a2e' },
-  drownedAbbey: { base: '#5f8070', light: '#86a88a', dark: '#3d5c50', accent: '#9aa86a', dirt: '#857e5e', wet: '#34524a', rim: '#2f4b42', soil: '#4e4a3a', rock: '#6f7570', table: '#4d3f33' },
-  wyrmpass: { base: '#d6e6ee', light: '#f6fbfd', dark: '#9db9ca', accent: '#8d9faa', dirt: '#9b9b98', wet: '#7fb0c8', rim: '#7e9db0', soil: '#7d746a', rock: '#8c9199', table: '#5a4636' },
-  ashenKeep: { base: '#51403a', light: '#76604f', dark: '#2f2421', accent: '#8a3d22', dirt: '#3a2d28', wet: '#6a2c18', rim: '#241b18', soil: '#33261f', rock: '#4f4a48', table: '#3a2a22' },
-} as const
-
-/** Colors for the small things that dress a battlefield: flowers, mushrooms, bones and cracks of fire. */
-export const SCENERY_COLORS = {
-  flowerRed: '#e0524a',
-  flowerYellow: '#f6d544',
-  flowerPurple: '#9b6bd1',
-  flowerWhite: '#fbf3e0',
-  blossom: '#f4b6c8',
-  fern: '#3f8f5a',
-  clover: '#58b05a',
-  mushroomCap: '#d9453b',
-  mushroomCapBrown: '#a8744a',
-  mushroomStem: '#efe3cf',
-  spore: '#9fe8c8',
-  bone: '#e8e0cc',
-  crack: '#ff8a2a',
-  frost: '#dff3fa',
-  banner: '#b8352c',
-  lanternGlow: '#ffd37a',
-} as const
-
 /** Ambient particles of each biome. Each has two layers; every layer picks its colors from a short list. */
 export const WEATHER_LOOK = {
   kingsmead: { motes: ['#fff3b0', '#ffe27a', '#ffffff'], large: ['#9fcf5a', '#e0a53a', '#c8553a'] },

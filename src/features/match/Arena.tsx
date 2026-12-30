@@ -70,8 +70,6 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
   const sceneCamera = useThree((s) => s.camera)
 
-
-  // The weather is rebuilt when the quality or motion setting changes, so it frees itself.
   useEffect(() => () => weather.dispose(), [weather])
 
   // Let a tap on the screen find the ground under it, so the player can pick an enemy warband.
