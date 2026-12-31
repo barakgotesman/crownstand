@@ -23,6 +23,7 @@ import { advanceWind } from '@/game/rendering/windShader'
 import type { GameEvent, Warband } from '@/game/engine/types'
 import { UnitRig } from '@/game/rendering/unitRig'
 import { ChestLabels } from './ChestPriceLabels'
+import { WarbandNameTags } from './WarbandNameTags'
 import { PLAYER_ID, type MatchController } from './matchController'
 
 /** Seconds the camera stays widened after the last blow near the warband. */
@@ -227,6 +228,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       <primitive object={glow.group} />
       <primitive object={effects.group} />
       <ChestLabels controller={controller} />
+      <WarbandNameTags controller={controller} />
     </>
   )
 }
