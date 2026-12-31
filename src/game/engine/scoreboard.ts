@@ -31,24 +31,19 @@ export function warbandPower(warband: Warband): number {
 }
 
 /**
- * Ranks the warbands still standing by power and returns the strongest few. The player's own
- * line is always included, after the top places when they are not among them, so they can
- * see where they stand.
+ * Ranks the warbands still standing by power and returns only the strongest few; the player's
+ * own line shows only when they are among them.
  * @param state - Match state.
  * @param playerId - The player's warband id.
  * @param top - How many of the strongest to list.
  * @returns Rows in rank order.
  */
 export function scoreboard(state: GameState, playerId: number, top: number = 3): ScoreRow[] {
-  const ranked: ScoreRow[] = state.warbands
+  return state.warbands
     .filter((w) => !w.routed && w.units.length > 0)
     .map((w) => ({ warbandId: w.id, name: w.name, power: warbandPower(w), rank: 0, isPlayer: w.id === playerId }))
     // Ties break by id so the order never flickers from one refresh to the next.
     .sort((a, b) => b.power - a.power || a.warbandId - b.warbandId)
     .map((row, i) => ({ ...row, rank: i + 1 }))
-
-  const rows = ranked.slice(0, top)
-  const player = ranked.find((row) => row.isPlayer)
-  if (player && !rows.includes(player)) rows.push(player)
-  return rows
+    .slice(0, top)
 }

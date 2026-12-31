@@ -4,8 +4,7 @@ import { WARBAND_COLORS } from '@/styles/tokens'
 
 /**
  * Scoreboard: the three strongest warbands by power, so the player can see who to beat or avoid.
- * The player's own line is highlighted, and is added below the top three when they are not in it,
- * with their true place. Sits under the top-left stats and never takes touches.
+ * The player's own line is highlighted when they are among them. Sits under the top-left stats and never takes touches.
  * @param props - Rows from the HUD snapshot, in rank order.
  */
 export function Scoreboard({ rows }: { rows: readonly ScoreRow[] }) {

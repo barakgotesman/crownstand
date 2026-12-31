@@ -43,14 +43,15 @@ describe('scoreboard', () => {
     for (let i = 1; i < 3; i++) expect(rows[i - 1]?.power).toBeGreaterThanOrEqual(rows[i]?.power ?? 0)
   })
 
-  it('adds the player below the top places when they are not in them, with their true rank', () => {
+  it('lists only the top three, even when the player is not among them', () => {
     const state = createMatch({ seed: 5, playerClass: 'peddler' })
+    for (const warband of state.warbands) {
+      const extra = warband.isPlayer ? 0 : 3
+      for (let i = 0; i < extra; i++) warband.units.push(makeUnit(state, warband, 'shieldman', false, warband.leader))
+    }
     const rows = scoreboard(state, 0)
-    const player = rows.find((r) => r.isPlayer)
-    expect(player).toBeDefined()
-    expect(rows.length).toBeLessThanOrEqual(4)
-    if (rows.length === 4) expect(rows[3]).toBe(player)
-    expect(player?.rank).toBeGreaterThanOrEqual(1)
+    expect(rows).toHaveLength(3)
+    expect(rows.some((r) => r.isPlayer)).toBe(false)
   })
 
   it('leaves routed warbands out and does not list the player once routed', () => {
