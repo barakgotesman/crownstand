@@ -6,8 +6,10 @@ import { UI_COLORS } from '@/styles/tokens'
 /** Enemy units show a health bar only when the player's warband is this close to them. */
 export const NEAR_ENEMY = 14
 /** Width of a bar over a plain unit; a Knight's is scaled up with it. */
-const BAR_WIDTH = 1.5
-const BAR_HEIGHT = 0.2
+const BAR_WIDTH = 1.9
+/** Thin fill, framed in a dark border of this thickness on every side so it reads on any ground. */
+const BAR_HEIGHT = 0.12
+const FRAME = 0.05
 /** Height of the bar above the ground over a plain unit, clear of hoods, hats and banners. */
 const BAR_LIFT = 2.9
 /** A Knight stands 1.4 times taller and wears a floating crown, so its bar rides higher. */
@@ -67,7 +69,7 @@ export class HealthBars {
 
   private readonly geometry: BufferGeometry = new PlaneGeometry(1, 1)
   private readonly materials: MeshBasicMaterial[] = []
-  private readonly backs = this.mesh(UI_COLORS.wood, 0.8)
+  private readonly backs = this.mesh(UI_COLORS.wood, 1)
   private readonly fills = this.mesh('#ffffff', 1)
 
   /** An unlit, see-through-nothing instanced quad that ignores depth so it is never hidden by a figure. */
@@ -131,7 +133,7 @@ export class HealthBars {
   }
 
   /**
-   * Writes one bar: a dark back with a fill that shrinks toward the left as health drops.
+   * Writes one bar: a dark frame with a fill that shrinks toward the left as health drops.
    * @param index - Instance slot.
    * @param x - Ground x of the thing the bar floats over.
    * @param y - Height of the bar.
@@ -143,7 +145,7 @@ export class HealthBars {
    */
   private place(index: number, x: number, y: number, z: number, width: number, ratio: number, facing: Quaternion, own: boolean): void {
     position.set(x, y, z)
-    this.backs.setMatrixAt(index, matrix.compose(position, facing, scale.set(width + 0.1, BAR_HEIGHT + 0.08, 1)))
+    this.backs.setMatrixAt(index, matrix.compose(position, facing, scale.set(width + FRAME * 2, BAR_HEIGHT + FRAME * 2, 1)))
     const filled = Math.max(width * ratio, 0.02)
     position.set(x, y, z).addScaledVector(right, -(width - filled) / 2)
     this.fills.setMatrixAt(index, matrix.compose(position, facing, scale.set(filled, BAR_HEIGHT, 1)))
