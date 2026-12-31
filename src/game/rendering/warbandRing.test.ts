@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { InstancedMesh, Mesh, ShaderMaterial } from 'three'
+import { InstancedMesh, Mesh, MeshBasicMaterial, ShaderMaterial } from 'three'
 import { MATCH } from '@/game/config/match'
 import { createMatch } from '@/game/engine/create'
-import { fitCircle, followCircle, followMeter, meterBreathes, meterColor, WarbandRings } from '@/game/rendering/warbandRing'
-import { UI_COLORS } from '@/styles/tokens'
+import {
+  fightRadius,
+  fightRingGeometry,
+  fitCircle,
+  followCircle,
+  followFight,
+  followMeter,
+  meterBreathes,
+  meterColor,
+  WarbandRings,
+} from '@/game/rendering/warbandRing'
+import { FIGHT_RING_COLOR, UI_COLORS } from '@/styles/tokens'
 
 describe('fitCircle', () => {
   it('centers on the units and reaches the outermost one with some room to spare', () => {
@@ -57,6 +67,63 @@ describe('WarbandRings', () => {
     victim.units = []
     rig.draw(state, 1 / 60, 0)
     expect(counts(rig)[0]).toBe(state.warbands.length - 1)
+    rig.dispose()
+  })
+})
+
+describe('the fight ring', () => {
+  /** The ember ring: the only plain mesh with a plain basic material. */
+  const fightOf = (rig: WarbandRings): Mesh => {
+    const found = rig.group.children.filter((c) => c instanceof Mesh && !(c instanceof InstancedMesh))[1]
+    if (!(found instanceof Mesh)) throw new Error('no fight ring')
+    return found
+  }
+  const opacityOf = (mesh: Mesh): number => (mesh.material as MeshBasicMaterial).opacity
+
+  it('fades in while standing and out while moving, at any frame rate', () => {
+    const slow = followFight(0, true, 0.2)
+    const fast = followFight(followFight(0, true, 0.1), true, 0.1)
+    expect(slow).toBeGreaterThan(0)
+    expect(slow).toBeLessThan(1)
+    expect(fast).toBeCloseTo(slow, 5)
+    expect(followFight(1, false, 0.2)).toBeLessThan(1)
+    expect(followFight(0, false, 1)).toBe(0)
+  })
+
+  it('reaches as far as the longest attack, capped for long bows', () => {
+    expect(fightRadius(3, [1.8, 3])).toBe(6)
+    expect(fightRadius(3, [9])).toBeLessThan(3 + 9)
+    expect(fightRadius(3, [])).toBe(3)
+  })
+
+  it('has a flame-tooth edge: valleys at radius 1 and tips beyond it', () => {
+    const position = fightRingGeometry(6).getAttribute('position')
+    const radii = Array.from({ length: position.count }, (_, i) => Math.hypot(position.getX(i), position.getY(i)))
+    expect(Math.max(...radii)).toBeGreaterThan(1.1)
+    expect(radii.filter((r) => Math.abs(r - 1) < 1e-6)).toHaveLength(6)
+  })
+
+  it('shows while the warband stands still and fades away once it moves', () => {
+    const state = createMatch({ seed: 6, playerClass: 'herbalist' })
+    const player = state.warbands.find((w) => w.isPlayer)
+    if (!player) throw new Error('no player')
+    const rig = new WarbandRings()
+    const ring = fightOf(rig)
+
+    player.moving = false
+    for (let i = 0; i < 60; i++) rig.draw(state, 1 / 60, i / 60)
+    expect(ring.visible).toBe(true)
+    expect(opacityOf(ring)).toBeGreaterThan(0.7)
+
+    player.moving = true
+    for (let i = 0; i < 60; i++) rig.draw(state, 1 / 60, i / 60)
+    expect(ring.visible).toBe(false)
+    rig.dispose()
+  })
+
+  it('is drawn in the ember token color', () => {
+    const rig = new WarbandRings()
+    expect((fightOf(rig).material as MeshBasicMaterial).color.getHexString()).toBe(FIGHT_RING_COLOR.slice(1))
     rig.dispose()
   })
 })

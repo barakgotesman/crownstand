@@ -58,6 +58,9 @@ export const WARBAND_COLORS = [
 /** Color of the base ring under the player's own units. */
 export const PLAYER_RING_COLOR = '#ffffff'
 
+/** Color of the fight ring on the floor while a warband stands and fights: Tide ember, hot against the ground. */
+export const FIGHT_RING_COLOR = '#ff7a2e'
+
 /**
  * Material colors for the 3D models: wood, leather, wool, iron and a little gold.
  * Carved and painted: wood, leather, wool, iron and a little gold.
@@ -245,6 +248,9 @@ export const FX_COLORS = {
   water: 0xbfe6ff,
 } as const
 
+/** Paper-scrap confetti of a bursting chest: wax, seal red, gold, field green, parchment and heraldic blue. No neon. */
+export const CONFETTI_COLORS = [0xf3e7c9, 0xb3392b, 0xf2c14e, 0x6b8f4e, 0xf6ead0, 0x4a6fa5] as const
+
 /**
  * The toon look: how many bands light falls in and how the ink edge around shapes behaves. Bands run
  * from shadow to light; the ink is a warm near-black so edges feel drawn, not cut.
@@ -261,4 +267,12 @@ export const TOON = {
 } as const
 
 /** How far the dark outline shell stands off a shape, in model units, by what it outlines. */
-export const OUTLINE = { unit: 0.07, creature: 0.08 } as const
+export const OUTLINE = {
+  unit: 0.07,
+  creature: 0.08,
+  /** Camera distance at which the thicknesses above are exact; nearer thins the shell, farther thickens it, so the line keeps its pixel width. */
+  referenceDistance: 18,
+  /** Limits on that scaling, so a far pull-back never makes a fat halo and a close look never loses the line. */
+  minScale: 0.7,
+  maxScale: 2.2,
+} as const

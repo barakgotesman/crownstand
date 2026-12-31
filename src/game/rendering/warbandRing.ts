@@ -1,6 +1,8 @@
 import {
+  BufferGeometry,
   CircleGeometry,
   Color,
+  Float32BufferAttribute,
   Group,
   InstancedMesh,
   Matrix4,
@@ -10,11 +12,11 @@ import {
   RingGeometry,
   ShaderMaterial,
   Vector3,
-  type BufferGeometry,
 } from 'three'
+import { CLASS_STATS } from '../config/classes'
 import { MATCH } from '../config/match'
-import type { GameState, Vec2 } from '../engine/types'
-import { PLAYER_RING_COLOR, UI_COLORS, WARBAND_COLORS } from '@/styles/tokens'
+import type { GameState, Vec2, Warband } from '../engine/types'
+import { FIGHT_RING_COLOR, PLAYER_RING_COLOR, UI_COLORS, WARBAND_COLORS } from '@/styles/tokens'
 
 /** A circle on the ground. */
 export interface Circle {
@@ -44,11 +46,26 @@ const MARCHING_COLOR = UI_COLORS.gold
 /** The arc while too low to start a sprint: fire-red. */
 const LOW_COLOR = UI_COLORS.fire
 
+/** How quickly the fight ring fades in and out; fast enough to answer a stop, slow enough not to flicker. */
+const FIGHT_RATE = 9
+/** Most reach the fight ring shows beyond the warband's circle: a longbow outranges the screen, so the ring is capped. */
+const FIGHT_REACH_CAP = 4.5
+/** Teeth around the fight ring's edge. */
+const FIGHT_TEETH = 14
+/** Inner radius of the fight ring's band and how far the teeth reach, as fractions of its radius. */
+const FIGHT_BAND = 0.88
+const FIGHT_TIP = 1.14
+/** Opacity of the fight ring at full strength and how fast it turns, in radians per second. */
+const FIGHT_OPACITY = 0.8
+const FIGHT_SPIN = 0.35
+
 const matrix = new Matrix4()
 const position = new Vector3()
 const scale = new Vector3()
 const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2)
 const tint = new Color()
+const spin = new Quaternion()
+const axisZ = new Vector3(0, 0, 1)
 
 /**
  * Finds the circle that holds a warband: centered on its units, just big enough for the one
@@ -89,6 +106,50 @@ export function followCircle(from: Circle | undefined, to: Circle, delta: number
 export function followMeter(from: number, to: number, delta: number): number {
   const k = 1 - Math.exp(-delta * METER_RATE)
   return Math.min(1, Math.max(0, from + (to - from) * k))
+}
+
+/**
+ * Moves the fight ring's strength toward full while the warband stands and fights, and toward
+ * nothing while it walks, independent of frame rate.
+ * @param from - Strength shown now, 0 to 1.
+ * @param fighting - True while the warband stands still.
+ * @param delta - Frame time in seconds.
+ */
+export function followFight(from: number, fighting: boolean, delta: number): number {
+  const k = 1 - Math.exp(-delta * FIGHT_RATE)
+  return Math.min(1, Math.max(0, from + ((fighting ? 1 : 0) - from) * k))
+}
+
+/**
+ * Radius of the fight ring: the warband's circle plus the longest reach among its units, capped
+ * so a long bow does not draw a ring wider than the screen.
+ * @param circleRadius - Radius of the warband's circle.
+ * @param ranges - Attack range of each unit.
+ */
+export function fightRadius(circleRadius: number, ranges: readonly number[]): number {
+  return circleRadius + Math.min(FIGHT_REACH_CAP, Math.max(0, ...ranges))
+}
+
+/**
+ * Builds the flat ring with a flame-tooth edge: a band whose outer edge alternates between valleys and
+ * pointed tips. It lies in the x-y plane with radius 1 at the valleys.
+ * @param teeth - Number of points around the edge.
+ */
+export function fightRingGeometry(teeth: number = FIGHT_TEETH): BufferGeometry {
+  const points = teeth * 2
+  const positions: number[] = []
+  const indices: number[] = []
+  for (let i = 0; i < points; i++) {
+    const angle = (i / points) * Math.PI * 2
+    const outer = i % 2 === 0 ? 1 : FIGHT_TIP
+    positions.push(Math.cos(angle) * FIGHT_BAND, Math.sin(angle) * FIGHT_BAND, 0, Math.cos(angle) * outer, Math.sin(angle) * outer, 0)
+    const next = (i + 1) % points
+    indices.push(i * 2, i * 2 + 1, next * 2 + 1, i * 2, next * 2 + 1, next * 2)
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geometry.setIndex(indices)
+  return geometry
 }
 
 /**
@@ -168,12 +229,23 @@ export class WarbandRings {
   /** The arc fraction on screen right now, gliding toward the meter. */
   private shown = 1
   private readonly circles = new Map<number, Circle>()
+  /** The spiky ember ring under the player's warband while it stands and fights. */
+  private readonly fight = new Mesh(
+    fightRingGeometry(),
+    new MeshBasicMaterial({ color: FIGHT_RING_COLOR, transparent: true, opacity: 0, depthWrite: false }),
+  )
+  /** Strength of the fight ring on screen right now, 0 to 1. */
+  private fightShown = 0
 
   constructor() {
     this.arc.frustumCulled = false
     this.arc.renderOrder = 2
     this.arc.visible = false
     this.group.add(this.arc)
+    this.fight.frustumCulled = false
+    this.fight.renderOrder = 1
+    this.fight.visible = false
+    this.group.add(this.fight)
   }
 
   /** Takes ownership of a geometry and draws it as an instanced, see-through, unlit mesh. */
@@ -199,9 +271,11 @@ export class WarbandRings {
     let count = 0
     let halos = 0
     this.arc.visible = false
+    this.fight.visible = false
     for (const warband of state.warbands) {
       if (warband.routed || warband.units.length === 0) {
         this.circles.delete(warband.id)
+        if (warband.isPlayer) this.fightShown = 0
         continue
       }
       const target = fitCircle(warband.units.map((u) => u.pos))
@@ -219,6 +293,7 @@ export class WarbandRings {
         this.place(this.halo, halos, circle, 1)
         this.halo.setColorAt(halos++, tint.set(PLAYER_RING_COLOR))
         this.drawMeter(circle, warband.march, warband.marching, delta, time)
+        this.drawFight(circle, warband, delta, time)
       }
     }
     this.commit(this.discs, count)
@@ -238,6 +313,21 @@ export class WarbandRings {
     this.place(this.reticle, 0, circle, 1 + (this.reducedMotion ? 0 : Math.sin(time * 7) * 0.05))
     this.reticle.setColorAt(0, tint.set(UI_COLORS.fire))
     this.commit(this.reticle, 1)
+  }
+
+  /** Lays the fight ring around the player's warband: strong while it stands, faded out while it walks. */
+  private drawFight(circle: Circle, warband: Warband, delta: number, time: number): void {
+    this.fightShown = followFight(this.fightShown, !warband.moving, delta)
+    if (this.fightShown < 0.01) return
+    const r = fightRadius(
+      circle.r,
+      warband.units.map((u) => CLASS_STATS[u.classId].range),
+    )
+    this.fight.position.set(circle.x, HEIGHT - 0.01, circle.z)
+    this.fight.quaternion.copy(turn).multiply(spin.setFromAxisAngle(axisZ, this.reducedMotion ? 0 : time * FIGHT_SPIN))
+    this.fight.scale.set(r, r, 1)
+    this.fight.material.opacity = this.fightShown * FIGHT_OPACITY
+    this.fight.visible = true
   }
 
   /** Sets the sprint arc over the player's circle: its length is the March meter. */
@@ -272,6 +362,8 @@ export class WarbandRings {
     for (const material of this.materials) material.dispose()
     this.arc.geometry.dispose()
     this.arcMaterial.dispose()
+    this.fight.geometry.dispose()
+    this.fight.material.dispose()
     for (const child of this.group.children) if (child instanceof InstancedMesh) child.dispose()
   }
 }
