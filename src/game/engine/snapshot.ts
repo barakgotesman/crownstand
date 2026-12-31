@@ -15,6 +15,8 @@ export interface HudSnapshot {
   placement: number
   /** The strongest warbands by power, with the player's own line always included. */
   scoreboard: ScoreRow[]
+  /** The warband's own place by power among those still standing, even outside the top few. */
+  playerRank: number
 }
 
 /**
@@ -36,5 +38,6 @@ export function hudSnapshot(state: GameState, warbandId: number): HudSnapshot {
     routed: warband.routed,
     placement: warband.placement,
     scoreboard: scoreboard(state, warbandId),
+    playerRank: scoreboard(state, warbandId, state.warbands.length).find((row) => row.isPlayer)?.rank ?? state.warbands.length,
   }
 }

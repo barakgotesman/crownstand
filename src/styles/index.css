@@ -55,3 +55,45 @@ body {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* One slow beat per heat pulse, in step with the burning sound and vibration (900 ms). */
+@keyframes heat-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.heat-glow {
+  animation: heat-pulse 900ms ease-in-out infinite;
+}
+
+/* A looping animation must stop, not run at a blur, when motion is reduced. */
+:root[data-reduced-motion='true'] .heat-glow {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heat-glow {
+    animation: none;
+  }
+}
+
+/* A ring that spreads from a seal and fades: the chest moment on the upgrade popup. */
+@keyframes seal-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.seal-ring {
+  animation: seal-ring 600ms ease-out 1 both;
+}

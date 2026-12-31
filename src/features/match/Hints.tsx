@@ -1,14 +1,29 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { useEffect, useRef, useState } from 'react'
+import { ChestIcon, DragIcon, StandIcon, SwordIcon } from '@/components/HudIcons'
 import { t, type TextKey } from '@/i18n'
 import { loadProgress, markFirstMatchDone } from '@/storage/progress'
 import { MOTION } from '@/styles/tokens'
-import { advanceHint, HINTS } from './hintProgress'
+import { advanceHint, HINTS, type HintId } from './hintProgress'
 import type { MatchController } from './matchController'
 
 /** How often the hints check what the player has done, in milliseconds. */
 const POLL = 250
+
+/** The small picture in front of each hint; the fight hint pairs standing with the sword. */
+function HintIcon({ id }: { id: HintId }) {
+  const size = 'h-7 w-7'
+  if (id === 'move') return <DragIcon className={size} />
+  if (id === 'chest') return <ChestIcon className={size} />
+  return (
+    <>
+      <StandIcon className={size} />
+      <span aria-hidden className="font-heading text-lg">=</span>
+      <SwordIcon className={size} />
+    </>
+  )
+}
 
 /**
  * The three short first-match hints: move, stand still to fight, open a chest. One shows at a time
@@ -61,9 +76,12 @@ export function Hints({ controller, reducedMotion }: { controller: MatchControll
     <p
       ref={pill}
       key={id}
-      className="pointer-events-none absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 rounded-chip border-2 border-gold bg-panel/90 px-4 py-2 text-center font-heading text-base font-bold"
+      className="pointer-events-none absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-chip border-2 border-gold bg-wood/90 px-4 py-2 text-center font-heading text-base font-bold"
       role="status"
     >
+      <span className="flex items-center gap-1 text-gold">
+        <HintIcon id={id} />
+      </span>
       {t(`hint.${id}` as TextKey)}
     </p>
   )

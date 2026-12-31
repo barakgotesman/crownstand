@@ -20,7 +20,7 @@
   "class.herbalist.blurb": "A village healer. Mends the most wounded.",
   "class.peddler": "Peddler",
   "class.peddler.blurb": "Smells coin. Quick strikes, bonus coin.",
-  "hud.warbandsLeft": "Warbands",
+  "hud.warbandsLeft": "Warbands left",
   "hud.coin": "Coin",
   "hud.tideIn": "The Tide moves in",
   "hud.tideMoving": "The Cinder Tide closes in",
@@ -122,5 +122,11 @@
   "hint.fight": "Stand still to fight",
   "hint.chest": "Walk to a chest with enough coin",
   "hud.scoreboard": "Strongest warbands",
-  "hud.you": "You"
+  "hud.you": "You",
+  "hud.place": "Your place: {place}",
+  "banner.knighted": "Knighted in the field",
+  "intro.drag": "Drag to move",
+  "intro.stand": "Stand still to fight",
+  "result.placeLine": "You placed {place}",
+  "units.chain": "Choose a unit"
 }

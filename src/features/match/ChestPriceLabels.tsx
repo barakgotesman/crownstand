@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import type { Group } from 'three'
 import { t } from '@/i18n'
-import { FONTS, UI_COLORS } from '@/styles/tokens'
+import { FONTS, RADIUS, UI_COLORS } from '@/styles/tokens'
 import { chestLabels, labelSignature, LABEL_SLOTS, type ChestLabel, type ChestLabelState } from './chestPrices'
 import { PLAYER_ID, type MatchController } from './matchController'
 
@@ -11,12 +11,14 @@ import { PLAYER_ID, type MatchController } from './matchController'
 const LABEL_HEIGHT = 2.1
 /** Seconds one pulse of the "opening" label takes. */
 const PULSE_MS = 700
+/** Milliseconds of the short sideways shake when a chest turns out to be too dear. */
+const SHAKE_MS = 360
 
-/** Colors of each state: a gold pill when the player can pay, a dim red one when not. */
+/** Colors of each state: a gold chip when the player can pay, a red-tinted one when not. */
 const STATE_STYLE: Record<ChestLabelState, { border: string; color: string; background: string; opacity: string }> = {
-  affordable: { border: UI_COLORS.gold, color: UI_COLORS.gold, background: UI_COLORS.panel, opacity: '1' },
+  affordable: { border: UI_COLORS.gold, color: UI_COLORS.gold, background: UI_COLORS.wood, opacity: '1' },
   opening: { border: UI_COLORS.sealEdge, color: UI_COLORS.wood, background: UI_COLORS.gold, opacity: '1' },
-  short: { border: UI_COLORS.fire, color: UI_COLORS.fire, background: UI_COLORS.panel, opacity: '0.88' },
+  short: { border: UI_COLORS.fire, color: UI_COLORS.parchment, background: UI_COLORS.sealEdge, opacity: '0.95' },
   full: { border: UI_COLORS.line, color: UI_COLORS.parchment, background: UI_COLORS.panel, opacity: '0.8' },
 }
 
@@ -92,6 +94,13 @@ export function ChestLabels({ controller }: { controller: MatchController }) {
 
       slot.pulse?.cancel()
       slot.pulse = null
+      // A chest that is too dear shakes once, like a refused latch.
+      if (label.state === 'short' && !reducedMotion.current) {
+        pill.animate(
+          [{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }],
+          { duration: SHAKE_MS },
+        )
+      }
       if (label.state === 'opening' && !reducedMotion.current) {
         slot.pulse = pill.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: PULSE_MS, iterations: Infinity })
       }
@@ -118,18 +127,18 @@ export function ChestLabels({ controller }: { controller: MatchController }) {
                 display: 'none',
                 alignItems: 'center',
                 gap: 6,
-                padding: '4px 10px',
-                borderRadius: 999,
+                padding: '5px 12px',
+                borderRadius: RADIUS.chip,
                 border: '2px solid',
                 fontFamily: FONTS.heading,
                 fontWeight: 800,
-                fontSize: 14,
+                fontSize: 18,
                 lineHeight: 1.1,
                 whiteSpace: 'nowrap',
                 boxShadow: '0 2px 0 rgba(0,0,0,0.45)',
               }}
             >
-              <span aria-hidden style={{ width: 12, height: 12, borderRadius: '50%', background: UI_COLORS.gold, border: `2px solid ${UI_COLORS.sealEdge}`, flexShrink: 0 }} />
+              <span aria-hidden style={{ width: 16, height: 16, borderRadius: '50%', background: UI_COLORS.gold, border: `2px solid ${UI_COLORS.sealEdge}`, flexShrink: 0 }} />
               <span
                 ref={(el) => {
                   slotAt(slots.current, i).price = el
@@ -139,7 +148,7 @@ export function ChestLabels({ controller }: { controller: MatchController }) {
                 ref={(el) => {
                   slotAt(slots.current, i).note = el
                 }}
-                style={{ fontFamily: FONTS.body, fontWeight: 700, fontSize: 12 }}
+                style={{ fontFamily: FONTS.body, fontWeight: 700, fontSize: 13 }}
               />
             </div>
           </Html>
