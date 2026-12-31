@@ -1,3 +1,5 @@
+import type { GameEvent } from '../engine/types'
+
 /** Tunable camera values. Distances are in arena units; rates are per second. */
 export const CAMERA = {
   fov: 40,
@@ -168,5 +170,108 @@ export function introPose(state: CameraState, amount: number): CameraPose {
   return {
     target: { x: state.x, y: 0, z: state.z },
     position: { x: state.x + Math.sin(yaw) * flat, y: Math.sin(tilt) * distance, z: state.z + Math.cos(yaw) * flat },
+  }
+}
+
+/** Tunable camera-shake values: a short kick that dies away quickly, so it adds weight without nausea. */
+export const SHAKE = {
+  /** Largest sideways and vertical shift, in arena units, at full trauma. */
+  maxOffset: 0.28,
+  /** Trauma lost per second; at 3.5 even a full kick is gone in about a third of a second. */
+  decay: 3.5,
+  /** How fast the shake wobbles, in radians per second. */
+  frequency: 46,
+  /** Trauma added by each kind of event (a chest is a thump, the Tide a rumble). */
+  chest: 0.3,
+  knighting: 0.45,
+  knightFall: 0.4,
+  tide: 0.35,
+  suddenDeath: 0.55,
+  /** A rival Knight falling is only felt this close to the camera, fading to nothing at the edge. */
+  rivalReach: 14,
+} as const
+
+/** The camera's shake: trauma is how hard it is shaking right now, from 0 to 1. Mutated by the functions below. */
+export interface ShakeState {
+  trauma: number
+  /** Seconds of shaking so far, which drives the wobble. */
+  clock: number
+}
+
+/** A shift of the camera, in arena units: sideways and up. */
+export interface ShakeOffset {
+  x: number
+  y: number
+}
+
+/**
+ * Starts a shake at rest.
+ * @returns A shake state with no trauma.
+ */
+export function initShake(): ShakeState {
+  return { trauma: 0, clock: 0 }
+}
+
+/**
+ * Adds a kick to the shake. Does nothing under reduced motion, so the camera never moves.
+ * @param shake - Shake state to update (mutated).
+ * @param amount - Trauma to add, 0 to 1.
+ * @param reducedMotion - True when the player asked for less motion.
+ */
+export function kickShake(shake: ShakeState, amount: number, reducedMotion: boolean): void {
+  if (reducedMotion || amount <= 0) return
+  shake.trauma = Math.min(1, shake.trauma + amount)
+}
+
+/**
+ * How hard the camera should be kicked by one engine event, or 0 if the event does not shake it.
+ * @param event - Something the engine reported.
+ * @param focusId - The warband the camera follows; its own chests and Knightings are felt in full.
+ * @param eye - The followed warband's leader point, used to fade a rival Knight's fall with distance.
+ * @returns Trauma to add, 0 to 1.
+ */
+export function shakeForEvent(event: GameEvent, focusId: number, eye: Ground): number {
+  switch (event.type) {
+    case 'chestOpened':
+      return event.warbandId === focusId ? SHAKE.chest : 0
+    case 'knighted':
+      return event.warbandId === focusId ? SHAKE.knighting : 0
+    case 'unitDied': {
+      if (!event.knight) return 0
+      const near = 1 - Math.hypot(event.at.x - eye.x, event.at.z - eye.z) / SHAKE.rivalReach
+      return near > 0 ? SHAKE.knightFall * near : 0
+    }
+    case 'tideStarted':
+      return SHAKE.tide
+    case 'suddenDeath':
+      return SHAKE.suddenDeath
+    default:
+      return 0
+  }
+}
+
+/**
+ * Lets the shake die away and returns this frame's camera shift. Squaring the trauma keeps small
+ * kicks gentle while big ones still land; two unrelated sine waves make the wobble look random.
+ * @param shake - Shake state to update (mutated).
+ * @param dt - Frame time in seconds.
+ * @param reducedMotion - True when the player asked for less motion; the shift is then always zero.
+ * @returns How far to shift the camera this frame.
+ */
+export function stepShake(shake: ShakeState, dt: number, reducedMotion: boolean): ShakeOffset {
+  if (reducedMotion) {
+    shake.trauma = 0
+    return { x: 0, y: 0 }
+  }
+  shake.trauma = Math.max(0, shake.trauma - SHAKE.decay * Math.max(0, dt))
+  if (shake.trauma === 0) {
+    shake.clock = 0
+    return { x: 0, y: 0 }
+  }
+  shake.clock += dt
+  const power = shake.trauma * shake.trauma * SHAKE.maxOffset
+  return {
+    x: Math.sin(shake.clock * SHAKE.frequency) * power,
+    y: Math.sin(shake.clock * SHAKE.frequency * 1.31 + 1.7) * power,
   }
 }

@@ -3,6 +3,11 @@ import {
   CAMERA,
   cameraPose,
   damp,
+  initShake,
+  kickShake,
+  SHAKE,
+  shakeForEvent,
+  stepShake,
   frameDistance,
   initCamera,
   introPose,
@@ -173,5 +178,51 @@ describe('introPose', () => {
     }
     expect(introPose(state, -3).position.y).toBeCloseTo(introPose(state, 0).position.y)
     expect(introPose(state, 9).position.y).toBeCloseTo(introPose(state, 1).position.y)
+  })
+})
+
+describe('camera shake', () => {
+  const eye = { x: 0, z: 0 }
+
+  it('kicks on the followed warband chest, Knighting and a near Knight falling, and on the Tide', () => {
+    expect(shakeForEvent({ type: 'chestOpened', warbandId: 0, chestId: 1, result: 'unit', classId: 'shieldman', at: eye }, 0, eye)).toBe(SHAKE.chest)
+    expect(shakeForEvent({ type: 'chestOpened', warbandId: 3, chestId: 1, result: 'unit', classId: 'shieldman', at: eye }, 0, eye)).toBe(0)
+    expect(shakeForEvent({ type: 'knighted', warbandId: 0, classId: 'shieldman', at: eye }, 0, eye)).toBe(SHAKE.knighting)
+    expect(shakeForEvent({ type: 'tideStarted' }, 0, eye)).toBe(SHAKE.tide)
+    expect(shakeForEvent({ type: 'suddenDeath' }, 0, eye)).toBe(SHAKE.suddenDeath)
+  })
+
+  it('feels a Knight fall by distance and ignores plain units', () => {
+    const fall = (knight: boolean, x: number) => shakeForEvent({ type: 'unitDied', warbandId: 2, unitId: 1, classId: 'peddler', knight, at: { x, z: 0 } }, 0, eye)
+    expect(fall(true, 0)).toBe(SHAKE.knightFall)
+    expect(fall(true, SHAKE.rivalReach / 2)).toBeCloseTo(SHAKE.knightFall / 2)
+    expect(fall(true, SHAKE.rivalReach + 1)).toBe(0)
+    expect(fall(false, 0)).toBe(0)
+  })
+
+  it('moves the camera briefly, then settles to nothing', () => {
+    const shake = initShake()
+    kickShake(shake, 1, false)
+    const first = stepShake(shake, 1 / 60, false)
+    expect(Math.hypot(first.x, first.y)).toBeGreaterThan(0)
+    expect(Math.hypot(first.x, first.y)).toBeLessThanOrEqual(SHAKE.maxOffset * Math.SQRT2)
+    for (let i = 0; i < 60; i++) stepShake(shake, 1 / 60, false)
+    expect(stepShake(shake, 1 / 60, false)).toEqual({ x: 0, y: 0 })
+  })
+
+  it('caps trauma at 1', () => {
+    const shake = initShake()
+    kickShake(shake, 0.8, false)
+    kickShake(shake, 0.8, false)
+    expect(shake.trauma).toBe(1)
+  })
+
+  it('never moves under reduced motion', () => {
+    const shake = initShake()
+    kickShake(shake, 1, true)
+    expect(shake.trauma).toBe(0)
+    shake.trauma = 1
+    expect(stepShake(shake, 1 / 60, true)).toEqual({ x: 0, y: 0 })
+    expect(shake.trauma).toBe(0)
   })
 })
