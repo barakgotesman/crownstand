@@ -6,3 +6,4 @@ coverage
 
 # Private design references, never committed
 refs/
+tsconfig.tsbuildinfo
