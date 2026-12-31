@@ -2,6 +2,7 @@ import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Euler, Group, I
 import type { GameEvent, Vec2 } from '../engine/types'
 import { CONFETTI_COLORS, FX_COLORS, UI_COLORS } from '@/styles/tokens'
 import { billboardFacing } from './billboard'
+import { CombatFx } from './combatFx'
 import { createFxRandom } from './fxRandom'
 import { glowTexture } from './glowTexture'
 import { buildArrow, buildFlask } from './models/props'
@@ -112,6 +113,8 @@ export class EffectsRig {
   /** Share of the full number of particles to spawn, and how long they last. */
   private readonly density: number
   private readonly lifeScale: number
+  /** Per-class impact marks, swing and arrow streaks, flask puddles and the dissolve of fallen units. */
+  private readonly combat: CombatFx
 
   /**
    * @param options - Cut effects back for low graphics or reduced motion.
@@ -119,6 +122,10 @@ export class EffectsRig {
   constructor(options: EffectsOptions = {}) {
     this.density = (options.lowGraphics ? 0.5 : 1) * (options.reducedMotion ? 0.5 : 1)
     this.lifeScale = options.reducedMotion ? 0.7 : 1
+    this.combat = new CombatFx(
+      { sparks: this.sparkPool, puffs: this.puffPool, rings: this.ringPool, glints: this.glintPool },
+      { density: this.density, lifeScale: this.lifeScale, random: this.random },
+    )
     for (const pool of this.pools) this.group.add(pool.mesh)
   }
 
@@ -175,19 +182,24 @@ export class EffectsRig {
         this.knighting(event.at)
       } else if (event.type === 'unitDied') {
         this.poof(event.at, event.knight ? 1.5 : 1, 0)
+        this.combat.dissolve(event.at, event.knight)
       } else if (event.type === 'creatureDied') {
         this.poof(event.at, 1.8, 3)
       } else if (event.type === 'coinCollected') {
         this.coinSparkle(event.at, event.warbandId === playerId)
       } else if (event.type === 'attack' && event.classId === 'longbowman') {
         this.add({ kind: 'arrow', from: this.muzzle(event.from, event.to), to: event.to, age: 0, life: ARROW_FLIGHT, size: 1, color: COLORS.hit })
+        this.combat.streak(this.muzzle(event.from, event.to), event.to, 6)
         this.add({ kind: 'spark', from: event.to, to: event.to, age: -ARROW_FLIGHT, life: SPARK_LIFE, size: 0.9, color: COLORS.hit, lands: 'arrow' })
       } else if (event.type === 'attack' && event.classId === 'alchemist') {
         this.add({ kind: 'flask', from: this.muzzle(event.from, event.to), to: event.to, age: 0, life: FLASK_FLIGHT, size: 1, color: COLORS.hit })
+        this.combat.streak(this.muzzle(event.from, event.to), event.to, 5, 3.2)
         this.add({ kind: 'spark', from: event.to, to: event.to, age: -FLASK_FLIGHT, life: SPARK_LIFE * 2, size: 2.4, color: COLORS.splash, lands: 'flask' })
       } else if (event.type === 'attack') {
         this.add({ kind: 'spark', from: event.to, to: event.to, age: 0, life: SPARK_LIFE, size: 1, color: COLORS.hit })
         this.hit(event.to)
+        this.combat.swing(event.from, event.to)
+        this.combat.impact(event.classId, event.to)
       }
     }
   }
@@ -425,7 +437,11 @@ export class EffectsRig {
       const before = effect.age
       effect.age += dt
       // A waiting effect starts when its shot arrives: that is the moment to burst.
-      if (effect.lands === 'flask' && before < 0 && effect.age >= 0) this.blast(effect.to)
+      if (effect.lands === 'flask' && before < 0 && effect.age >= 0) {
+        this.blast(effect.to)
+        this.combat.puddle(effect.to)
+      }
+      if (effect.lands === 'arrow' && before < 0 && effect.age >= 0) this.combat.impact('longbowman', effect.to)
       return effect.age < effect.life
     })
     for (const effect of this.live) {

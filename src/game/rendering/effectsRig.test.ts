@@ -141,7 +141,7 @@ describe('particle effects', () => {
     const [sparks, puffs, rings] = particles(rig)
     expect(sparks).toBeGreaterThanOrEqual(5)
     expect(puffs).toBeGreaterThanOrEqual(2)
-    expect(rings).toBe(1)
+    expect(rings).toBeGreaterThanOrEqual(1)
     rig.update(2)
     expect(particles(rig)).toEqual([0, 0, 0, 0])
     rig.dispose()
