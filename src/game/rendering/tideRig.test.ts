@@ -50,7 +50,7 @@ describe('TideRig', () => {
     const [broad, thin, embers] = meshes(rig)
     expect((broad?.count ?? 0) + (thin?.count ?? 0)).toBe(flameCount(state.tide.radius))
     expect(embers?.count).toBeGreaterThan(10)
-    expect(rig.group.children.length).toBeLessThanOrEqual(5)
+    expect(rig.group.children.length).toBeLessThanOrEqual(6)
     rig.dispose()
   })
 

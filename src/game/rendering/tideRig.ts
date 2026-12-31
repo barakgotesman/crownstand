@@ -30,7 +30,9 @@ const MAX_EMBERS = 200
 /** The circle shrinks at about this many units a second in a normal match; sudden death is far faster. */
 const SURGE_RATE = 0.6
 /** Most animated fire sheets standing on the wall; they fill the gaps between the flame tongues. */
-const MAX_SHEETS = 120
+const MAX_SHEETS = 170
+/** Most smoke plumes drifting up off the wall. */
+const MAX_SMOKE = 70
 /** The wasteland plane is this wide, enough to reach past the arena from any circle center. */
 const WASTE_SIZE = 260
 /** Height of the scorched plane: above the ground and patches, under the warband circles. */
@@ -134,7 +136,7 @@ function wastelandMaterial(live: GroundUniforms): ShaderMaterial {
       uAsh: { value: new Color(TIDE_LOOK.ash) },
       uAshLight: { value: new Color(TIDE_LOOK.ashLight) },
       uCrack: { value: new Color(TIDE_LOOK.crack) },
-      uGlow: { value: new Color(TIDE_LOOK.flameMid) },
+      uGlow: { value: new Color(TIDE_LOOK.flameMid).multiplyScalar(0.8) },
     },
     vertexShader: `
       varying vec2 vXZ;
@@ -172,9 +174,11 @@ function wastelandMaterial(live: GroundUniforms): ShaderMaterial {
         float crack = 1.0 - smoothstep(0.0, 0.04, ridge);
         float pulse = 0.65 + 0.35 * sin(uTime * 2.2 + n * 6.0);
         vec3 glow = uCrack * crack * pulse * (outside * 0.95 + band * (0.6 + 0.6 * uSurge));
-        float rim = exp(-abs(d - uRadius) * 0.5);
-        vec3 color = base + glow + uGlow * rim * 0.22;
-        float alpha = max(outside * 0.93, band * 0.6);
+        // Hellglow: red light spilling from the wall far across the ground on both sides, strongest at the edge.
+        float rim = exp(-abs(d - uRadius) * 0.28);
+        float inner = exp(-max(uRadius - d, 0.0) * 0.18);
+        vec3 color = base + glow + uGlow * rim * (0.5 + 0.25 * uSurge) + uCrack * inner * 0.12 * (1.0 - outside);
+        float alpha = max(outside * 0.95, max(band * 0.65, rim * 0.18));
         gl_FragColor = vec4(color, alpha);
       }`,
   })
@@ -263,8 +267,8 @@ function fireMaterial(live: FireUniforms): ShaderMaterial {
 /**
  * The Cinder Tide as a thing you can see: a wall of flame tongues standing on the edge of the safe
  * circle, flickering and leaning in, animated fire sheets licking between them, surging when the circle closes faster; scorched, cracked ground
- * inside the edge and burnt wasteland outside it; and embers rising off the wall. Everything is
- * instanced or one shader, so it costs five draw calls. It owns its geometry and must be disposed.
+ * inside the edge and burnt wasteland outside it; and dark smoke and embers rising off the wall. Everything is
+ * instanced or one shader, so it costs six draw calls. It owns its geometry and must be disposed.
  */
 export class TideRig {
   readonly group = new Group()
@@ -274,12 +278,14 @@ export class TideRig {
   private readonly broad = this.flames(flameGeometry(1.2))
   private readonly thin = this.flames(flameGeometry(0.7))
   private emberTexture: Texture | null = null
+  private smokeTexture: Texture | null = null
   private readonly embers = this.emberMesh()
   private readonly waste: Mesh
   private readonly ground: GroundUniforms = { uCenter: { value: [0, 0] }, uRadius: { value: 40 }, uTime: { value: 0 }, uSurge: { value: 0 } }
   private readonly wasteMaterial = wastelandMaterial(this.ground)
   private readonly fireLive: FireUniforms = { uTime: { value: 0 }, uIntensity: { value: 1 } }
   private readonly sheets = this.sheetMesh()
+  private readonly smoke = this.smokeMesh()
   private lastRadius: number | null = null
   private surge = 0
 
@@ -296,7 +302,7 @@ export class TideRig {
     this.waste.frustumCulled = false
     this.waste.renderOrder = -1
     this.group.add(this.waste)
-    this.group.add(this.broad, this.thin, this.embers, this.sheets)
+    this.group.add(this.broad, this.thin, this.embers, this.sheets, this.smoke)
   }
 
   /** How hard the wall is surging right now, 0 while the circle holds still. */
@@ -328,6 +334,21 @@ export class TideRig {
     mesh.frustumCulled = false
     mesh.count = 0
     mesh.renderOrder = 1
+    return mesh
+  }
+
+  /** Dark smoke sprites, drawn with normal blending so they dim the sky above the fire instead of glowing. */
+  private smokeMesh(): InstancedMesh {
+    const geometry = new PlaneGeometry(1, 1)
+    const texture = glowTexture('soft')
+    this.smokeTexture = texture
+    const material = new MeshBasicMaterial({ map: texture, color: TIDE_LOOK.smoke, fog: false, transparent: true, opacity: 0.4, depthWrite: false })
+    this.geometries.push(geometry)
+    this.materials.push(material)
+    const mesh = new InstancedMesh(geometry, material, MAX_SMOKE)
+    mesh.frustumCulled = false
+    mesh.count = 0
+    mesh.renderOrder = 2
     return mesh
   }
 
@@ -365,6 +386,7 @@ export class TideRig {
     this.drawFlames(tide.center.x, tide.center.z, radius, t, tide.active || tide.suddenDeath ? 1 : 0.6)
     this.drawEmbers(tide.center.x, tide.center.z, radius, t)
     this.drawSheets(tide.center.x, tide.center.z, radius, t, tide.active || tide.suddenDeath ? 1 : 0.6)
+    this.drawSmoke(tide.center.x, tide.center.z, radius, t)
   }
 
   private drawGround(x: number, z: number, radius: number, time: number): void {
@@ -402,18 +424,38 @@ export class TideRig {
 
   /** Stands the animated fire sheets between the tongues, facing the camera and a little taller on a surge. */
   private drawSheets(cx: number, cz: number, radius: number, time: number, intensity: number): void {
-    const total = Math.min(MAX_SHEETS, Math.max(12, Math.ceil(flameCount(radius) / 2)))
+    const total = Math.min(MAX_SHEETS, Math.max(16, Math.ceil(flameCount(radius) * 0.7)))
     for (let i = 0; i < total; i++) {
       const angle = ((i + (hash(i, 22) - 0.5) * 0.5) / total) * Math.PI * 2
       const reach = radius + 0.2 + hash(i, 23) * 1.4
-      const height = (4.4 + 2.6 * hash(i, 24)) * intensity * (1 + 0.4 * this.surge)
-      const width = 2.4 + 1.2 * hash(i, 25)
+      const height = (6 + 4 * hash(i, 24)) * intensity * (1 + 0.4 * this.surge)
+      const width = 3 + 1.6 * hash(i, 25)
       matrix.compose(position.set(cx + Math.cos(angle) * reach, 0.1, cz + Math.sin(angle) * reach), billboardFacing(), scale.set(width, height, 1))
       this.sheets.setMatrixAt(i, matrix)
     }
     this.fireLive.uTime.value = time
     this.fireLive.uIntensity.value = 0.9 + 0.2 * this.surge
     this.commit(this.sheets, total)
+  }
+
+  /** Smoke plumes that swell as they climb off the wall, drift inward and shrink away before they pop. */
+  private drawSmoke(cx: number, cz: number, radius: number, time: number): void {
+    const total = Math.min(MAX_SMOKE, Math.max(10, Math.ceil(flameCount(radius) / 3)))
+    for (let i = 0; i < total; i++) {
+      const life = 5 + hash(i, 30) * 3
+      const age = (time / life + hash(i, 31)) % 1
+      const angle = hash(i, 32) * Math.PI * 2
+      const reach = radius + 0.5 - age * 1.8
+      // Swells then fades by shrinking: normal-blended sprites have no per-sprite fade.
+      const size = (3 + 4 * hash(i, 33)) * Math.sin(age * Math.PI) * (0.6 + 0.8 * age)
+      matrix.compose(
+        position.set(cx + Math.cos(angle) * reach, 4 + age * 8, cz + Math.sin(angle) * reach),
+        billboardFacing(),
+        scale.set(size, size, 1),
+      )
+      this.smoke.setMatrixAt(i, matrix)
+    }
+    this.commit(this.smoke, total)
   }
 
   private drawEmbers(cx: number, cz: number, radius: number, time: number): void {
@@ -452,6 +494,8 @@ export class TideRig {
     this.thin.dispose()
     this.embers.dispose()
     this.sheets.dispose()
+    this.smoke.dispose()
+    this.smokeTexture?.dispose()
     this.emberTexture?.dispose()
   }
 }

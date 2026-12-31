@@ -153,15 +153,16 @@ export const WATER_LOOK = {
 
 /** The Cinder Tide: flame tongues from dark red to a white-gold core, scorched ash and glowing cracks. */
 export const TIDE_LOOK = {
-  flameOuter: '#d8341a',
-  flameMid: '#ff7a2e',
-  flameCore: '#ffd24a',
-  flameTip: '#fff0b0',
-  ash: '#1f1612',
-  ashLight: '#3b2a22',
-  crack: '#ff7a1f',
-  emberCool: '#ff9a3c',
-  emberHot: '#ffe08a',
+  flameOuter: '#7a0a0c',
+  flameMid: '#e02a14',
+  flameCore: '#ff7a1a',
+  flameTip: '#ffc65a',
+  ash: '#0f0807',
+  ashLight: '#241210',
+  crack: '#ff3510',
+  emberCool: '#ff4a1a',
+  emberHot: '#ffb347',
+  smoke: '#180808',
 } as const
 
 /** Ambient particles of each biome. Each has two layers; every layer picks its colors from a short list. */
