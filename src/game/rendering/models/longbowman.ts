@@ -4,9 +4,9 @@ import type { UnitModel } from './types'
 import type { BufferGeometry } from 'three'
 
 /** Height of the bow's arc: how far the limbs reach above and below the grip. */
-const BOW_HALF_LENGTH = 1.05
+const BOW_HALF_LENGTH = 1.25
 /** How far the middle of the bow bulges away from its string. */
-const BOW_BULGE = 0.28
+const BOW_BULGE = 0.34
 const BOW_X = 0.68
 const BOW_Y = 1.0
 
@@ -24,7 +24,7 @@ function bowLimbs(): BufferGeometry[] {
     const [x1, y1] = p(a)
     const [x2, y2] = p(b)
     const length = Math.hypot(x2 - x1, y2 - y1)
-    pieces.push(box(0.09, length * 1.08, 0.1, C.wood, { at: [(x1 + x2) / 2, (y1 + y2) / 2, 0.1], rot: [0, 0, Math.atan2(x2 - x1, y2 - y1) * -1] }))
+    pieces.push(box(0.11, length * 1.08, 0.12, C.wood, { at: [(x1 + x2) / 2, (y1 + y2) / 2, 0.1], rot: [0, 0, Math.atan2(x2 - x1, y2 - y1) * -1] }))
   }
   return pieces
 }
@@ -55,28 +55,28 @@ export function buildLongbowman(): UnitModel {
   ])
 
   const head = merge([
-    ball(0.4, C.skin, { at: [0, 1.5, 0.1] }),
-    box(0.07, 0.09, 0.04, C.eye, { at: [-0.14, 1.52, 0.48] }),
-    box(0.07, 0.09, 0.04, C.eye, { at: [0.14, 1.52, 0.48] }),
-    ball(0.5, C.hunterDark, { at: [0, 1.5, -0.1], scale: [1, 0.95, 0.95] }),
-    cone(0.5, 0.95, 6, C.hunterDark, { at: [0, 2.05, -0.08] }),
-    box(0.05, 0.5, 0.05, C.feather, { at: [0.28, 2.1, -0.15], rot: [0, 0, -0.5] }),
+    ball(0.48, C.skin, { at: [0, 1.52, 0.1] }),
+    box(0.09, 0.12, 0.04, C.eye, { at: [-0.17, 1.54, 0.57] }),
+    box(0.09, 0.12, 0.04, C.eye, { at: [0.17, 1.54, 0.57] }),
+    ball(0.6, C.hunterDark, { at: [0, 1.52, -0.12], scale: [1, 0.95, 0.95] }),
+    cone(0.6, 1.1, 6, C.hunterDark, { at: [0, 2.12, -0.1] }),
+    box(0.06, 0.6, 0.06, C.feather, { at: [0.32, 2.2, -0.18], rot: [0, 0, -0.5] }),
   ])
 
   const weapon = merge([
     box(0.26, 0.5, 0.26, C.hunterGreen, { at: [0.55, 0.92, 0.05], rot: [0, 0, -0.4] }),
-    ball(0.17, C.skin, { at: [BOW_X - 0.04, BOW_Y, 0.12] }),
+    ball(0.21, C.skin, { at: [BOW_X - 0.04, BOW_Y, 0.12] }),
     ...bowLimbs(),
     box(0.02, BOW_HALF_LENGTH * 2, 0.02, C.linen, { at: [BOW_X, BOW_Y, 0.1] }),
     ...arrow(BOW_Y),
   ])
 
   const offhand = merge([
-    cyl(0.15, 0.12, 0.75, 6, C.leather, { at: [-0.2, 1.05, -0.4], rot: [0, 0, 0.22] }),
-    cone(0.06, 0.2, 4, C.feather, { at: [-0.3, 1.5, -0.4] }),
-    cone(0.06, 0.2, 4, C.feather, { at: [-0.18, 1.52, -0.42] }),
-    cone(0.06, 0.2, 4, C.linen, { at: [-0.24, 1.48, -0.34] }),
-    ball(0.16, C.skin, { at: [-0.55, 0.78, 0.2] }),
+    cyl(0.18, 0.14, 0.9, 6, C.leather, { at: [-0.2, 1.05, -0.4], rot: [0, 0, 0.22] }),
+    cone(0.07, 0.24, 4, C.feather, { at: [-0.3, 1.6, -0.4] }),
+    cone(0.07, 0.24, 4, C.feather, { at: [-0.18, 1.62, -0.42] }),
+    cone(0.07, 0.24, 4, C.linen, { at: [-0.24, 1.58, -0.34] }),
+    ball(0.2, C.skin, { at: [-0.55, 0.78, 0.2] }),
     box(0.22, 0.5, 0.22, C.hunterGreen, { at: [-0.45, 0.95, 0.05], rot: [0, 0, 0.4] }),
   ])
 

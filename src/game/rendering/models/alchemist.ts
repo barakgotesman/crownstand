@@ -24,22 +24,22 @@ export function buildAlchemist(): UnitModel {
   const torsoTeam = merge([box(0.74, 0.78, 0.06, C.linen, { at: [0, 0.78, 0.58], rot: [-0.1, 0, 0] })])
 
   const head = merge([
-    ball(0.42, C.cowl, { at: [0, 1.58, 0], scale: [1.02, 0.95, 1] }),
-    ball(0.34, C.skin, { at: [0, 1.55, 0.16], scale: [1, 0.95, 0.9] }),
-    box(0.58, 0.22, 0.1, C.linen, { at: [0, 1.42, 0.38], rot: [-0.1, 0, 0] }),
-    cyl(0.12, 0.12, 0.06, 6, C.glass, { at: [-0.16, 1.62, 0.45], rot: [Math.PI / 2, 0, 0] }),
-    cyl(0.12, 0.12, 0.06, 6, C.glass, { at: [0.16, 1.62, 0.45], rot: [Math.PI / 2, 0, 0] }),
-    cyl(0.15, 0.15, 0.04, 6, C.leatherDark, { at: [-0.16, 1.62, 0.43], rot: [Math.PI / 2, 0, 0] }),
-    cyl(0.15, 0.15, 0.04, 6, C.leatherDark, { at: [0.16, 1.62, 0.43], rot: [Math.PI / 2, 0, 0] }),
-    ball(0.28, C.cowl, { at: [0, 1.42, -0.3], scale: [1, 1.3, 0.7] }),
+    ball(0.5, C.cowl, { at: [0, 1.6, 0], scale: [1.02, 0.95, 1] }),
+    ball(0.41, C.skin, { at: [0, 1.57, 0.18], scale: [1, 0.95, 0.9] }),
+    box(0.7, 0.26, 0.12, C.linen, { at: [0, 1.42, 0.44], rot: [-0.1, 0, 0] }),
+    cyl(0.15, 0.15, 0.06, 6, C.glass, { at: [-0.19, 1.65, 0.52], rot: [Math.PI / 2, 0, 0] }),
+    cyl(0.15, 0.15, 0.06, 6, C.glass, { at: [0.19, 1.65, 0.52], rot: [Math.PI / 2, 0, 0] }),
+    cyl(0.18, 0.18, 0.04, 6, C.leatherDark, { at: [-0.19, 1.65, 0.5], rot: [Math.PI / 2, 0, 0] }),
+    cyl(0.18, 0.18, 0.04, 6, C.leatherDark, { at: [0.19, 1.65, 0.5], rot: [Math.PI / 2, 0, 0] }),
+    ball(0.34, C.cowl, { at: [0, 1.42, -0.34], scale: [1, 1.3, 0.7] }),
   ])
 
   const weapon = merge([
     box(0.26, 0.5, 0.26, C.leather, { at: [0.6, 0.95, 0.1], rot: [0, 0, -0.35] }),
-    ball(0.17, C.skin, { at: [0.72, 0.8, 0.38] }),
-    ball(0.24, C.potionRed, { at: [0.72, 1.05, 0.4] }),
-    cyl(0.07, 0.07, 0.2, 5, C.glass, { at: [0.72, 1.3, 0.4] }),
-    cyl(0.08, 0.08, 0.07, 5, C.leather, { at: [0.72, 1.42, 0.4] }),
+    ball(0.21, C.skin, { at: [0.72, 0.8, 0.38] }),
+    ball(0.3, C.potionRed, { at: [0.72, 1.08, 0.4] }),
+    cyl(0.09, 0.09, 0.24, 5, C.glass, { at: [0.72, 1.4, 0.4] }),
+    cyl(0.1, 0.1, 0.08, 5, C.leather, { at: [0.72, 1.55, 0.4] }),
   ])
 
   const offhand = merge([
@@ -55,9 +55,9 @@ export function buildAlchemist(): UnitModel {
 
   const spareFlask = merge([
     box(0.24, 0.45, 0.24, C.leather, { at: [-0.6, 0.9, 0.12], rot: [0, 0, 0.35] }),
-    ball(0.17, C.skin, { at: [-0.7, 0.78, 0.4] }),
-    ball(0.24, C.potion, { at: [-0.7, 1.03, 0.42] }),
-    cyl(0.07, 0.07, 0.2, 5, C.glass, { at: [-0.7, 1.28, 0.42] }),
+    ball(0.21, C.skin, { at: [-0.7, 0.78, 0.4] }),
+    ball(0.3, C.potion, { at: [-0.7, 1.06, 0.42] }),
+    cyl(0.09, 0.09, 0.24, 5, C.glass, { at: [-0.7, 1.36, 0.42] }),
   ])
 
   const legL = merge([

@@ -19,33 +19,33 @@ export function buildShieldman(): UnitModel {
   ])
 
   const head = merge([
-    ball(0.42, C.skin, { at: [0, 1.5, 0.03] }),
-    box(0.08, 0.1, 0.04, C.eye, { at: [-0.15, 1.5, 0.4] }),
-    box(0.08, 0.1, 0.04, C.eye, { at: [0.15, 1.5, 0.4] }),
-    ball(0.46, C.iron, { at: [0, 1.64, 0], scale: [1, 0.75, 1] }),
-    cyl(0.64, 0.64, 0.07, 10, C.iron, { at: [0, 1.58, 0] }),
-    gem(0.08, C.gold, { at: [0, 1.96, 0] }),
+    ball(0.5, C.skin, { at: [0, 1.52, 0.03] }),
+    box(0.1, 0.13, 0.04, C.eye, { at: [-0.18, 1.52, 0.48] }),
+    box(0.1, 0.13, 0.04, C.eye, { at: [0.18, 1.52, 0.48] }),
+    ball(0.55, C.iron, { at: [0, 1.68, 0], scale: [1, 0.75, 1] }),
+    cyl(0.76, 0.76, 0.08, 10, C.iron, { at: [0, 1.62, 0] }),
+    gem(0.1, C.gold, { at: [0, 2.04, 0] }),
   ])
 
   const weapon = merge([
     box(0.28, 0.5, 0.28, C.iron, { at: [0.62, 0.88, 0.05] }),
-    ball(0.17, C.skin, { at: [0.66, 0.6, 0.3] }),
-    cyl(0.06, 0.06, 0.85, 6, C.woodDark, { at: [0.66, 0.95, 0.3] }),
-    gem(0.21, C.ironDark, { at: [0.66, 1.45, 0.3] }),
+    ball(0.21, C.skin, { at: [0.66, 0.6, 0.3] }),
+    cyl(0.07, 0.07, 1.0, 6, C.woodDark, { at: [0.66, 1.0, 0.3] }),
+    gem(0.26, C.ironDark, { at: [0.66, 1.55, 0.3] }),
   ])
 
   const offhand = merge([
-    box(0.9, 0.85, 0.14, C.wood, { at: [-0.72, 1.0, 0.32] }),
-    box(0.64, 0.64, 0.14, C.wood, { at: [-0.72, 0.58, 0.32], rot: [0, 0, Math.PI / 4] }),
-    ball(0.15, C.gold, { at: [-0.72, 1.0, 0.42], scale: [1, 1, 0.6] }),
+    box(1.05, 1.0, 0.14, C.wood, { at: [-0.78, 1.02, 0.32] }),
+    box(0.74, 0.74, 0.14, C.wood, { at: [-0.78, 0.55, 0.32], rot: [0, 0, Math.PI / 4] }),
+    ball(0.18, C.gold, { at: [-0.78, 1.02, 0.42], scale: [1, 1, 0.6] }),
   ])
-  const offhandTeam = merge([box(0.66, 0.5, 0.03, C.linen, { at: [-0.72, 1.0, 0.4] })])
+  const offhandTeam = merge([box(0.76, 0.58, 0.03, C.linen, { at: [-0.78, 1.02, 0.4] })])
 
   const towerShield = merge([
-    box(0.95, 1.5, 0.14, C.woodDark, { at: [-0.8, 1.0, 0.56] }),
-    box(1.0, 0.1, 0.18, C.ironDark, { at: [-0.8, 1.52, 0.56] }),
-    box(1.0, 0.1, 0.18, C.ironDark, { at: [-0.8, 0.5, 0.56] }),
-    ball(0.17, C.gold, { at: [-0.8, 1.0, 0.68], scale: [1, 1, 0.6] }),
+    box(1.1, 1.7, 0.14, C.woodDark, { at: [-0.86, 1.0, 0.56] }),
+    box(1.16, 0.1, 0.18, C.ironDark, { at: [-0.86, 1.62, 0.56] }),
+    box(1.16, 0.1, 0.18, C.ironDark, { at: [-0.86, 0.4, 0.56] }),
+    ball(0.2, C.gold, { at: [-0.86, 1.0, 0.68], scale: [1, 1, 0.6] }),
   ])
 
   const legL = merge([

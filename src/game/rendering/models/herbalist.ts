@@ -22,27 +22,27 @@ export function buildHerbalist(): UnitModel {
   ])
 
   const head = merge([
-    ball(0.42, C.skin, { at: [0, 1.5, 0.05] }),
-    box(0.08, 0.1, 0.04, C.eye, { at: [-0.15, 1.5, 0.42] }),
-    box(0.08, 0.1, 0.04, C.eye, { at: [0.15, 1.5, 0.42] }),
-    cone(0.98, 0.42, 8, C.leaf, { at: [0, 1.84, 0] }),
-    cyl(0.2, 0.2, 0.14, 8, C.leafDark, { at: [0, 1.62, 0] }),
-    ball(0.1, C.wood, { at: [0, 2.08, 0] }),
+    ball(0.5, C.skin, { at: [0, 1.52, 0.05] }),
+    box(0.1, 0.13, 0.04, C.eye, { at: [-0.18, 1.52, 0.5] }),
+    box(0.1, 0.13, 0.04, C.eye, { at: [0.18, 1.52, 0.5] }),
+    cone(1.15, 0.5, 8, C.leaf, { at: [0, 1.92, 0] }),
+    cyl(0.24, 0.24, 0.16, 8, C.leafDark, { at: [0, 1.7, 0] }),
+    ball(0.12, C.wood, { at: [0, 2.2, 0] }),
   ])
 
   const weapon = merge([
     box(0.26, 0.5, 0.26, C.moss, { at: [0.52, 0.95, 0.1], rot: [0, 0, -0.3] }),
-    ball(0.16, C.skin, { at: [STAFF_X, 0.92, STAFF_Z] }),
-    cyl(0.06, 0.08, 2.1, 6, C.wood, { at: [STAFF_X, 1.05, STAFF_Z] }),
-    cyl(0.05, 0.05, 0.4, 5, C.wood, { at: [STAFF_X + 0.15, 2.08, STAFF_Z], rot: [0, 0, Math.PI / 2] }),
-    cyl(0.02, 0.02, 0.2, 4, C.woodDark, { at: [STAFF_X + 0.32, 1.96, STAFF_Z] }),
-    ball(0.17, C.lantern, { at: [STAFF_X + 0.32, 1.78, STAFF_Z], scale: [1, 1.2, 1] }),
-    cyl(0.1, 0.1, 0.05, 6, C.gold, { at: [STAFF_X + 0.32, 1.97, STAFF_Z] }),
+    ball(0.2, C.skin, { at: [STAFF_X, 0.92, STAFF_Z] }),
+    cyl(0.07, 0.09, 2.3, 6, C.wood, { at: [STAFF_X, 1.15, STAFF_Z] }),
+    cyl(0.06, 0.06, 0.46, 5, C.wood, { at: [STAFF_X + 0.17, 2.28, STAFF_Z], rot: [0, 0, Math.PI / 2] }),
+    cyl(0.025, 0.025, 0.22, 4, C.woodDark, { at: [STAFF_X + 0.38, 2.15, STAFF_Z] }),
+    ball(0.21, C.lantern, { at: [STAFF_X + 0.38, 1.92, STAFF_Z], scale: [1, 1.2, 1] }),
+    cyl(0.12, 0.12, 0.06, 6, C.gold, { at: [STAFF_X + 0.38, 2.14, STAFF_Z] }),
   ])
 
   const offhand = merge([
     box(0.22, 0.5, 0.22, C.moss, { at: [-0.5, 0.95, 0.06], rot: [0, 0, 0.3] }),
-    ball(0.16, C.skin, { at: [-0.6, 0.78, 0.3] }),
+    ball(0.2, C.skin, { at: [-0.6, 0.78, 0.3] }),
     cone(0.1, 0.45, 4, C.leafDark, { at: [-0.68, 1.0, 0.32], rot: [0, 0, 0.3] }),
     cone(0.1, 0.45, 4, C.leaf, { at: [-0.55, 1.02, 0.34], rot: [0, 0, -0.2] }),
     cone(0.1, 0.4, 4, C.leafDark, { at: [-0.6, 1.0, 0.42], rot: [0.3, 0, 0] }),
