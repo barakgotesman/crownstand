@@ -37,10 +37,10 @@ export const RIM_POSITION: readonly [number, number, number] = [-24, 14, -22]
 
 /** Warm light for the start of a match, per biome. Fog comes from the biome look. */
 const GOLDEN: Record<BiomeId, Omit<Mood, 'fog' | 'fogNear' | 'fogFar' | 'rim' | 'rimIntensity' | 'rimPosition' | 'exposure'>> = {
-  kingsmead: { skyTop: '#4f93e0', skyHorizon: '#ffe3a8', skyBelow: '#6fae78', hemiSky: '#cfe8ff', hemiGround: '#8cc063', hemiIntensity: 1.0, key: '#fff0c2', keyIntensity: 2.3, keyPosition: [26, 30, 14] },
-  drownedAbbey: { skyTop: '#5d8fa6', skyHorizon: '#e6e2bd', skyBelow: '#4f7f6a', hemiSky: '#cfe6e4', hemiGround: '#6d9c7e', hemiIntensity: 1.0, key: '#fff3cf', keyIntensity: 2.1, keyPosition: [26, 30, 14] },
-  wyrmpass: { skyTop: '#4f8fe0', skyHorizon: '#ffe6c8', skyBelow: '#8fb4d0', hemiSky: '#a9c8ee', hemiGround: '#5f86ad', hemiIntensity: 0.85, key: '#fff0d6', keyIntensity: 1.85, keyPosition: [26, 30, 14] },
-  ashenKeep: { skyTop: '#6b3a4a', skyHorizon: '#ff9a55', skyBelow: '#4a2a26', hemiSky: '#d9a58a', hemiGround: '#7a4a3c', hemiIntensity: 0.95, key: '#ffb673', keyIntensity: 2.2, keyPosition: [26, 28, 14] },
+  kingsmead: { skyTop: '#4f93e0', skyHorizon: '#ffe3a8', skyBelow: '#6fae78', hemiSky: '#cfe8ff', hemiGround: '#8cc063', hemiIntensity: 1.15, key: '#fff0c2', keyIntensity: 2.3, keyPosition: [26, 30, 14] },
+  drownedAbbey: { skyTop: '#5d8fa6', skyHorizon: '#e6e2bd', skyBelow: '#4f7f6a', hemiSky: '#cfe6e4', hemiGround: '#6d9c7e', hemiIntensity: 1.15, key: '#fff3cf', keyIntensity: 2.1, keyPosition: [26, 30, 14] },
+  wyrmpass: { skyTop: '#4f8fe0', skyHorizon: '#ffe6c8', skyBelow: '#8fb4d0', hemiSky: '#a9c8ee', hemiGround: '#5f86ad', hemiIntensity: 1.0, key: '#fff0d6', keyIntensity: 1.85, keyPosition: [26, 30, 14] },
+  ashenKeep: { skyTop: '#6b3a4a', skyHorizon: '#ff9a55', skyBelow: '#4a2a26', hemiSky: '#d9a58a', hemiGround: '#7a4a3c', hemiIntensity: 1.1, key: '#ffb673', keyIntensity: 2.2, keyPosition: [26, 28, 14] },
 }
 
 /** Rim light and exposure per biome at the start of a match. */

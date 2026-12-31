@@ -3,8 +3,8 @@ export const CAMERA = {
   fov: 40,
   near: 0.5,
   far: 160,
-  /** Angle of the view above the ground, in radians (about 58 degrees: a table seen from above). */
-  tilt: 1.01,
+  /** Angle of the view above the ground, in radians (about 63 degrees: a table seen steeply from above). */
+  tilt: 1.1,
   /** Distance from the followed point to the camera for a lone unit on a wide screen. */
   baseDistance: 15,
   /** Extra distance per unit beyond the first, so a growing warband stays in frame. */

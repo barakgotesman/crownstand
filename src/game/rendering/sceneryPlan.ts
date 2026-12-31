@@ -22,7 +22,7 @@ export interface SceneryPlan {
 }
 
 /** How many satellite pieces may grow around each decoration spot, at most. */
-const SATELLITES = 3
+const SATELLITES = 2
 /** Chance that a satellite is a feature rather than ground cover. */
 const FEATURE_SHARE = 0.28
 /** Free space kept between scenery and anything that blocks walking, in world units. */
@@ -53,7 +53,7 @@ export function planScenery(map: GameMap, density: number = 1): SceneryPlan {
       x: at.x,
       z: at.z,
       rotation: hash(i, k, seed + 91) * Math.PI * 2,
-      scale: base * (0.8 + hash(i, k, seed + 92) * 0.45),
+      scale: base * 1.2 * (0.85 + hash(i, k, seed + 92) * 0.4),
       tint: 0.88 + hash(i, k, seed + 93) * 0.24,
     }
     ;(feature ? plan.feature : plan.cover).push(item)

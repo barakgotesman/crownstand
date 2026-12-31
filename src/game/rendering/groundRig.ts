@@ -8,6 +8,9 @@ import { fbm, hash, smooth } from './noise'
 
 /** Size of one facet of the ground, in world units. Smaller is finer and costs more triangles. */
 const CELL = 1.6
+/** Width of one square of the two-tone ground pattern, and how much darker the alternate squares are. */
+const STRIP = 7
+const STRIP_SHADE = 0.94
 /** Depth of the diorama's edge below the ground, and how far down the war table lies. */
 const SKIRT_DEPTH = 2.6
 const TABLE_Y = -3.2
@@ -86,11 +89,14 @@ export class GroundPainter {
     const broad = fbm(x * 0.06, z * 0.06, seed)
     const fine = fbm(x * 0.4, z * 0.4, seed + 7)
     out.copy(this.base)
-    if (broad < 0.46) out.lerp(this.dark, smooth(broad, 0.46, 0.2) * 0.75)
-    else out.lerp(this.light, smooth(broad, 0.5, 0.78) * 0.7)
+    // Calm base: soft swells and a faint accent, so figures and obstacles stand out against the floor.
+    if (broad < 0.46) out.lerp(this.dark, smooth(broad, 0.46, 0.2) * 0.4)
+    else out.lerp(this.light, smooth(broad, 0.5, 0.78) * 0.4)
     const accent = fbm(x * 0.12 + 40, z * 0.12 - 17, seed + 3)
-    if (accent > 0.64) out.lerp(this.accent, smooth(accent, 0.64, 0.8) * 0.55)
-    out.multiplyScalar(0.93 + fine * 0.14)
+    if (accent > 0.7) out.lerp(this.accent, smooth(accent, 0.7, 0.85) * 0.3)
+    out.multiplyScalar(0.97 + fine * 0.06)
+    // Two-tone strips like sewn cloth or plowed fields: a gentle checker of broad squares.
+    if ((Math.floor(x / STRIP) + Math.floor(z / STRIP)) % 2 !== 0) out.multiplyScalar(STRIP_SHADE)
 
     for (const patch of this.map.patches) this.paintPatch(patch, x, z, fine, out)
     this.paintPaths(x, z, fine, out)

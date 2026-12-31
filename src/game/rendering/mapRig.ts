@@ -54,7 +54,7 @@ const tint = new Color()
 
 /** A small stable size variation from an obstacle's own rotation, so repeats do not look stamped. */
 function sizeVariation(obstacle: MapObstacle): number {
-  return 0.92 + 0.16 * Math.abs(Math.sin(obstacle.rotation * 12.9898))
+  return 1.05 + 0.16 * Math.abs(Math.sin(obstacle.rotation * 12.9898))
 }
 
 /**
@@ -131,8 +131,8 @@ export class MapRig {
         const size = sizeVariation(o)
         matrix.compose(position.set(o.pos.x, 0, o.pos.z), turn.setFromAxisAngle(UP, o.rotation), scale.set(size, size, size))
         mesh.setMatrixAt(i, matrix)
-        // A slight brightness change per piece, so a row of hedges is not a row of copies.
-        mesh.setColorAt(i, tint.setScalar(0.9 + hash(Math.round(o.pos.x * 10), Math.round(o.pos.z * 10), 5) * 0.22))
+        // A slight brightness change per piece, brighter than the ground so blocks read, so a row of hedges is not a row of copies.
+        mesh.setColorAt(i, tint.setScalar(1 + hash(Math.round(o.pos.x * 10), Math.round(o.pos.z * 10), 5) * 0.2))
       })
     }
   }
