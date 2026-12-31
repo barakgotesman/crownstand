@@ -2,11 +2,12 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, PerspectiveCamera, type DirectionalLight, type Fog, type HemisphereLight } from 'three'
 import { MATCH, TIDE } from '@/game/config/match'
-import { CAMERA, cameraPose, initCamera, introPose, stepCamera, type CameraInput, type CameraState } from '@/game/rendering/camera'
+import { CAMERA, cameraPose, initCamera, initShake, introPose, kickShake, shakeForEvent, stepCamera, stepShake, type CameraInput, type CameraState } from '@/game/rendering/camera'
 import { DustRig } from '@/game/rendering/dustRig'
 import { EffectsRig } from '@/game/rendering/effectsRig'
 import { setBillboardFacing } from '@/game/rendering/billboard'
 import { GlowRig } from '@/game/rendering/glowRig'
+import { HealRig } from '@/game/rendering/healRig'
 import { useReducedMotion, useSettingsStore } from '@/features/settings/settingsStore'
 import { HealthBars } from '@/game/rendering/healthBars'
 import { groundPoint } from '@/game/rendering/groundPick'
@@ -54,6 +55,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const effects = useMemo(() => new EffectsRig({ lowGraphics, reducedMotion: motionReduced }), [lowGraphics, motionReduced])
   const dust = useMemo(() => new DustRig(controller.state.map, { lowGraphics, reducedMotion: motionReduced }), [controller, lowGraphics, motionReduced])
   const glow = useMemo(() => new GlowRig(controller.state.map, { lowGraphics, reducedMotion: motionReduced }), [controller, lowGraphics, motionReduced])
+  const heals = useMemo(() => new HealRig({ lowGraphics, reducedMotion: motionReduced }), [lowGraphics, motionReduced])
   const units = useMemo(() => new UnitRig(), [])
   // Low graphics keeps a share of the scenery and uses coarser ground facets.
   const world = useMemo(() => new MapRig(controller.state.map, lowGraphics ? 0.4 : 1), [controller, lowGraphics])
@@ -86,6 +88,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const rig = useRef<CameraState | null>(null)
   const fightLeft = useRef(0)
+  const shake = useRef(initShake())
 
   /** What the camera needs to frame the followed warband this frame. */
   const cameraInput = (warband: Warband, leaderX: number, leaderZ: number, fighting: boolean): CameraInput => ({
@@ -104,6 +107,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       units.dispose()
       props.dispose()
       effects.dispose()
+      heals.dispose()
       dust.dispose()
       glow.dispose()
       world.dispose()
@@ -114,7 +118,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       sky.dispose()
       shadows.dispose()
     },
-    [units, props, effects, dust, glow, world, ground, rings, tide, bars, sky, shadows],
+    [units, props, effects, heals, dust, glow, world, ground, rings, tide, bars, sky, shadows],
   )
 
   useFrame(({ camera: view, scene, gl, clock }, delta) => {
@@ -129,6 +133,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     if (near && events.some((e) => e.type === 'attack' && Math.hypot(e.to.x - near.x, e.to.z - near.z) < FIGHT_RADIUS)) fightLeft.current = FIGHT_HOLD
     fightLeft.current = Math.max(0, fightLeft.current - delta)
     effects.spawn(events)
+    heals.spawn(events)
 
     const { state, alpha } = controller
     units.draw(state, alpha, delta)
@@ -139,6 +144,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
     // Glow sprites and particles are flat quads that face the camera.
     setBillboardFacing(view.quaternion)
     effects.update(delta)
+    heals.update(delta)
     dust.update(state, delta, near ?? { x: 0, z: 0 })
     glow.update(state, state.time + alpha / 30, delta, near ?? { x: 0, z: 0 })
 
@@ -193,8 +199,11 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       stepCamera(current, input, delta)
       // While the intro runs the camera comes down from a high view; afterwards it is the follow view.
       const pose = controller.introActive ? introPose(current, controller.intro.amount) : cameraPose(current)
-      view.position.set(pose.position.x, pose.position.y, pose.position.z)
-      view.lookAt(pose.target.x, pose.target.y, pose.target.z)
+      // A short impulse on big moments: shift the camera and its aim together so the view jolts without turning.
+      for (const event of events) kickShake(shake.current, shakeForEvent(event, focus.id, { x, z }), motionReduced)
+      const jolt = stepShake(shake.current, delta, motionReduced)
+      view.position.set(pose.position.x + jolt.x, pose.position.y + jolt.y, pose.position.z)
+      view.lookAt(pose.target.x + jolt.x, pose.target.y + jolt.y, pose.target.z)
     }
   })
 
@@ -227,6 +236,7 @@ export function Arena({ controller, onEvents }: ArenaProps) {
       <primitive object={dust.group} />
       <primitive object={glow.group} />
       <primitive object={effects.group} />
+      <primitive object={heals.group} />
       <ChestLabels controller={controller} />
       <WarbandNameTags controller={controller} />
     </>
