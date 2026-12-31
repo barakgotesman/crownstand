@@ -37,7 +37,8 @@ export function useToasts(controller: MatchController): { toasts: LiveToast[]; o
       for (const event of events) {
         const ranks = controller.state.warbands[PLAYER_ID]?.ranks
         const message = ranks && toastForEvent(event, PLAYER_ID, ranks)
-        if (!message) continue
+        // A Knight has its own banner; the popup would only repeat it.
+        if (!message || message.kind === 'knighted') continue
         const id = nextId.current++
         setToasts((current) => [...current, { ...message, id, leaving: false }].slice(-MAX_TOASTS))
         timers.current.push(
@@ -63,11 +64,13 @@ function Toast({ toast }: { toast: LiveToast }) {
   const visible = entered && !toast.leaving
   return (
     <li
-      className={`flex min-h-12 items-center gap-3 rounded-chip border-2 border-gold bg-panel/95 px-4 py-2 font-heading text-base font-bold shadow-[0_4px_0_var(--ui-line)] transition-[opacity,transform] duration-(--motion-screen) ease-out ${
+      className={`flex min-h-12 items-center gap-3 rounded-chip border-2 border-gold bg-wood/95 px-4 py-2 font-heading text-base font-bold shadow-[0_4px_0_var(--ui-line)] transition-[opacity,transform] duration-(--motion-screen) ease-out ${
         visible ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'
       }`}
     >
-      <span className="text-gold" aria-hidden>
+      {/* A wax seal that sends out one ring when the chest bursts. */}
+      <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-seal text-seal-text" aria-hidden>
+        <span className="seal-ring absolute inset-0 rounded-full border-2 border-gold" />
         {ICONS[toast.kind]}
       </span>
       {toast.text}

@@ -1,14 +1,16 @@
 import { Canvas } from '@react-three/fiber'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useScreenStore } from '@/app/screenStore'
 import { useSessionStore } from '@/app/sessionStore'
 import { usePortraitPhone } from '@/app/usePortraitPhone'
 import type { HudSnapshot } from '@/game/engine/snapshot'
+import type { GameEvent } from '@/game/engine/types'
 import { Arena } from './Arena'
 import { EdgeArrows, EdgeArrowsLayer } from './EdgeArrows'
 import { Hints } from './Hints'
 import { Hud } from './Hud'
 import { Intro } from './Intro'
+import { KnightBanner, useKnightBanner } from './KnightBanner'
 import { MatchController } from './matchController'
 import { PauseScreen } from './PauseScreen'
 import { dprRange } from '@/features/settings/settingsLogic'
@@ -38,8 +40,17 @@ function Match({ onRestart }: { onRestart: () => void }) {
   const portraitPhone = usePortraitPhone()
   const graphics = useSettingsStore((s) => s.settings.graphics)
   const { toasts, onEvents } = useToasts(controller)
-  // Sound and touch for every event; the popups get the same events after it.
-  const feedback = useMatchFeedback(controller, onEvents)
+  const knight = useKnightBanner()
+  const { onEvents: onKnightEvents } = knight
+  // Sound and touch for every event; the popups and the knighting banner get the same events after it.
+  const passOn = useCallback(
+    (events: GameEvent[]): void => {
+      onEvents(events)
+      onKnightEvents(events)
+    },
+    [onEvents, onKnightEvents],
+  )
+  const feedback = useMatchFeedback(controller, passOn)
   const [menuOpen, setMenuOpen] = useState(false)
   const reducedMotion = useReducedMotion()
 
@@ -91,6 +102,7 @@ function Match({ onRestart }: { onRestart: () => void }) {
       <SteeringPad controller={controller} />
       <Hud snapshot={snapshot} controller={controller} onLeave={leave} onPause={() => setMenuOpen(true)} />
       <Toasts toasts={toasts} />
+      <KnightBanner banner={knight.banner} onDone={knight.dismiss} reducedMotion={reducedMotion} />
       <Hints controller={controller} reducedMotion={reducedMotion} />
       <Intro controller={controller} reducedMotion={reducedMotion} />
       {menuOpen && (
