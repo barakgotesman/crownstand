@@ -2,6 +2,7 @@ import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/Button'
+import { CloseSeal } from '@/components/ui/CloseSeal'
 import { t } from '@/i18n'
 import { MOTION } from '@/styles/tokens'
 
@@ -41,7 +42,8 @@ export function PauseScreen({ onResume, onRestart, onLeave, reducedMotion }: Pau
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-wood/70" role="dialog" aria-modal="true" aria-label={t('pause.title')}>
-      <div ref={panel} className="flex w-72 flex-col gap-3 rounded-panel border-[3px] border-line bg-panel p-5 shadow-[0_6px_0_var(--ui-line)]">
+      <div ref={panel} className="relative flex w-72 flex-col gap-3 rounded-panel border-4 border-line bg-panel p-5 shadow-[0_6px_0_var(--ui-line)]">
+        <CloseSeal label={t('pause.resume')} onClick={onResume} className="absolute -top-4 -right-4" />
         <h2 className="text-center font-heading text-2xl font-extrabold tracking-wide">{t('pause.title')}</h2>
         <Button autoFocus onClick={onResume}>
           {t('pause.resume')}

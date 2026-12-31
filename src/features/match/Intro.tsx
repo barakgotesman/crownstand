@@ -1,7 +1,9 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { useEffect, useRef, useState } from 'react'
-import { t } from '@/i18n'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { BiomeId } from '@/game/config/biomes'
+import { DragIcon, StandIcon, SwordIcon } from '@/components/HudIcons'
+import { t, type TextKey } from '@/i18n'
 import { MOTION } from '@/styles/tokens'
 import type { MatchController } from './matchController'
 
@@ -12,6 +14,35 @@ interface IntroProps {
   controller: MatchController
   /** True when the player asked for less motion: no pop, just the number. */
   reducedMotion: boolean
+}
+
+/** One control hint of the intro card: an icon, then what it means. */
+function ControlPair({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <span className="flex items-center gap-2 text-sm font-bold">
+      <span className="text-gold">{icon}</span>
+      {text}
+    </span>
+  )
+}
+
+/**
+ * The card under the countdown: where the battle is (its name and one line), the two controls as
+ * icon pairs, and a small "tap to skip" line. It sits low so the warband in the middle stays in view.
+ * @param props - The battlefield being fought on.
+ */
+function IntroCard({ biome }: { biome: BiomeId }) {
+  return (
+    <div className="flex max-w-md flex-col items-center gap-2 rounded-panel border-[3px] border-gold bg-wood/90 px-5 py-3 text-center shadow-[0_4px_0_var(--ui-line)]">
+      <h2 className="font-heading text-xl font-extrabold text-gold">{t(`biome.${biome}` as TextKey)}</h2>
+      <p className="text-sm opacity-90">{t(`biome.${biome}.blurb` as TextKey)}</p>
+      <div className="flex gap-5">
+        <ControlPair icon={<DragIcon className="h-6 w-6" />} text={t('intro.drag')} />
+        <ControlPair icon={<><StandIcon className="h-6 w-6" /><SwordIcon className="h-6 w-6" /></>} text={t('intro.stand')} />
+      </div>
+      <p className="text-[0.7rem] font-bold tracking-widest uppercase opacity-70">{t('intro.skip')}</p>
+    </div>
+  )
 }
 
 /**
@@ -44,7 +75,7 @@ export function Intro({ controller, reducedMotion }: IntroProps) {
   if (!active) return null
   return (
     <div
-      className="absolute inset-0 z-20 flex flex-col items-center justify-between py-[max(3.5rem,10vh)]"
+      className="absolute inset-0 z-20 flex flex-col items-center justify-between py-[max(1.5rem,5vh)]"
       onPointerDown={() => controller.skipIntro()}
       role="presentation"
     >
@@ -60,7 +91,7 @@ export function Intro({ controller, reducedMotion }: IntroProps) {
           </div>
         )}
       </div>
-      <p className="rounded-chip bg-panel/80 px-3 py-1 text-sm opacity-90">{t('intro.skip')}</p>
+      <IntroCard biome={controller.state.map.biome} />
     </div>
   )
 }
