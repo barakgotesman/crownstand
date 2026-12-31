@@ -45,6 +45,8 @@ export const MATCH = {
   /** Value of the coin a fallen unit leaves behind. */
   unitDropValue: 1,
   knightDropValue: 3,
+  /** Extra coin for each rank a fallen unit's class had above the first, so a veteran is worth more. */
+  rankDropBonus: 1,
 
   /** Hard stop in seconds; the Tide has already ended the match long before this. */
   maxSeconds: 200,

@@ -97,6 +97,18 @@ function act(state: GameState, warband: Warband, unit: Unit, target: Target | nu
 }
 
 /**
+ * How much coin a fallen unit leaves: a Knight is worth more than a plain unit, and each rank its
+ * class had risen above the first adds a bonus, so rarer, stronger foes pay better.
+ * @param unit - The fallen unit.
+ * @param warband - The warband it belonged to, which holds the class ranks.
+ * @returns The coin value of the drop.
+ */
+export function unitDropValue(unit: Unit, warband: Warband): number {
+  const base = unit.knight ? MATCH.knightDropValue : MATCH.unitDropValue
+  return base + (warband.ranks[unit.classId] - 1) * MATCH.rankDropBonus
+}
+
+/**
  * Removes fallen units and creatures. They topple and leave their coin behind.
  * @param state - Match state.
  */
@@ -105,7 +117,7 @@ export function removeDead(state: GameState): void {
     if (warband.routed) continue
     const fallen = warband.units.filter((u) => u.hp <= 0)
     for (const unit of fallen) {
-      const value = unit.knight ? MATCH.knightDropValue : MATCH.unitDropValue
+      const value = unitDropValue(unit, warband)
       state.coins.push({ id: state.nextId++, pos: { ...unit.pos }, value })
       state.events.push({
         type: 'unitDied',
