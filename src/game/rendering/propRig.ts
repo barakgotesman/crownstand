@@ -5,13 +5,14 @@ import type { GameEvent, GameState, Vec2 } from '../engine/types'
 import { CreatureRig } from './creatureRig'
 import {
   CHEST_HINGE,
-  buildChestBase,
   buildChestLid,
+  buildChestBase,
   buildCoin,
 } from './models/props'
+import { cyl, merge } from './models/kit'
 import { aboutPivot } from './pivot'
 import { createToonMaterial, disposeToon } from './toon'
-import { TOON } from '@/styles/tokens'
+import { MODEL_COLORS, TOON } from '@/styles/tokens'
 
 /** Most of each prop the engine can have at once. */
 export const PROP_CAPACITY = { coins: 320, chests: 24 } as const
@@ -24,7 +25,20 @@ const OPEN_LIFE = 0.9
 /** How far the lid swings, in radians: well past upright, like a flipped lid. */
 const LID_ANGLE = 1.9
 /** Coins stand on edge this high above the ground, and bob around it. */
-const COIN_HEIGHT = 0.75
+const COIN_HEIGHT = 0.95
+/** Coins are drawn larger than their model so loot reads from the gameplay camera, and bob more. */
+const COIN_SCALE = 1.4
+const COIN_BOB = 0.2
+
+/** The chest's body on a low stone plinth, so it reads as a prize and not as clutter. */
+function buildChestOnPlinth(): BufferGeometry {
+  // The chest's foot sinks into the plinth top; the plinth is wider than the chest's corners, so nothing pokes out.
+  return merge([
+    buildChestBase(),
+    cyl(1.25, 1.4, 0.12, 8, MODEL_COLORS.stoneDark, { at: [0, 0.06, 0] }),
+    cyl(1.05, 1.2, 0.08, 8, MODEL_COLORS.stone, { at: [0, 0.16, 0] }),
+  ])
+}
 
 const matrix = new Matrix4()
 const posed = new Matrix4()
@@ -68,7 +82,7 @@ export class PropRig {
   private readonly material = createToonMaterial({ rimStrength: TOON.worldRim })
   private readonly geometries: BufferGeometry[] = []
   private readonly coins = this.mesh(buildCoin(), PROP_CAPACITY.coins)
-  private readonly chestBases = this.mesh(buildChestBase(), PROP_CAPACITY.chests + OPENING_LIMIT)
+  private readonly chestBases = this.mesh(buildChestOnPlinth(), PROP_CAPACITY.chests + OPENING_LIMIT)
   private readonly chestLids = this.mesh(buildChestLid(), PROP_CAPACITY.chests + OPENING_LIMIT)
   private creatures: CreatureRig | null = null
   private opening: OpeningChest[] = []
@@ -120,8 +134,8 @@ export class PropRig {
   /** Coins spin on their edge and bob, each out of step with the others. */
   private drawCoins(state: GameState, time: number): void {
     state.coins.forEach((coin, i) => {
-      const bob = Math.sin(time * 3 + coin.id) * 0.1
-      matrix.compose(position.set(coin.pos.x, COIN_HEIGHT + bob, coin.pos.z), turn.setFromAxisAngle(UP, time * 3 + coin.id), scale.set(1, 1, 1))
+      const bob = Math.sin(time * 3.4 + coin.id) * COIN_BOB
+      matrix.compose(position.set(coin.pos.x, COIN_HEIGHT + bob, coin.pos.z), turn.setFromAxisAngle(UP, time * 3 + coin.id), scale.set(COIN_SCALE, COIN_SCALE, COIN_SCALE))
       this.coins.setMatrixAt(i, matrix)
     })
     commit(this.coins, state.coins.length)

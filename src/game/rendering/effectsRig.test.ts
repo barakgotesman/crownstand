@@ -302,3 +302,23 @@ describe('soft light effects', () => {
     low.dispose()
   })
 })
+
+describe('chest confetti', () => {
+  const chest: GameEvent = { type: 'chestOpened', warbandId: 0, chestId: 1, result: 'unit', classId: 'peddler', at }
+  /** Paper scraps alive: the confetti pool is the last mesh of the group. */
+  const scraps = (rig: EffectsRig): number => (rig.group.children[rig.group.children.length - 1] as InstancedMesh).count
+
+  it('throws paper scraps from a chest, fewer on low graphics, and none for a rank-free coin pickup', () => {
+    const full = new EffectsRig()
+    const low = new EffectsRig({ lowGraphics: true })
+    const none = new EffectsRig()
+    full.spawn([chest])
+    low.spawn([chest])
+    none.spawn([{ type: 'coinCollected', warbandId: 0, value: 1, at }])
+    for (const rig of [full, low, none]) rig.update(0.05)
+    expect(scraps(full)).toBeGreaterThan(scraps(low))
+    expect(scraps(low)).toBeGreaterThan(0)
+    expect(scraps(none)).toBe(0)
+    for (const rig of [full, low, none]) rig.dispose()
+  })
+})

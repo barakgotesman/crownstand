@@ -1,6 +1,6 @@
-import { AdditiveBlending, Color, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type BufferGeometry } from 'three'
+import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type BufferGeometry } from 'three'
 import type { GameEvent, Vec2 } from '../engine/types'
-import { FX_COLORS, UI_COLORS } from '@/styles/tokens'
+import { CONFETTI_COLORS, FX_COLORS, UI_COLORS } from '@/styles/tokens'
 import { billboardFacing } from './billboard'
 import { createFxRandom } from './fxRandom'
 import { glowTexture } from './glowTexture'
@@ -44,7 +44,7 @@ const BODY = 1.1
 const FLOOR = 0.15
 
 /** How many particles each kind of effect may have alive. */
-const POOLS = { sparks: 320, puffs: 192, rings: 32, coins: 48, glints: 96, flashes: 64 } as const
+const POOLS = { sparks: 320, puffs: 192, rings: 32, coins: 48, glints: 96, flashes: 64, confetti: 96 } as const
 
 const TAU = Math.PI * 2
 
@@ -106,6 +106,8 @@ export class EffectsRig {
   /** Rings of light that open on the floor. */
   private readonly ringPool = spritePool('ring', { capacity: POOLS.rings, additive: true, upright: true, sizeScale: 2 })
   private readonly coinPool = new ParticlePool(new CylinderGeometry(0.3, 0.3, 0.07, 8), { capacity: POOLS.coins, sizeScale: 1.4 })
+  /** Paper scraps that flutter out of a bursting chest; flat slips that tumble as they fall. */
+  private readonly confettiPool = new ParticlePool(new BoxGeometry(0.34, 0.03, 0.2), { capacity: POOLS.confetti })
   private readonly random = createFxRandom(7)
   /** Share of the full number of particles to spawn, and how long they last. */
   private readonly density: number
@@ -122,7 +124,7 @@ export class EffectsRig {
 
   /** Every particle pool: sparks, smoke, rings and coins first, then the flashes and glints of light. */
   private get pools(): ParticlePool[] {
-    return [this.sparkPool, this.puffPool, this.ringPool, this.coinPool, this.flashPool, this.glintPool]
+    return [this.sparkPool, this.puffPool, this.ringPool, this.coinPool, this.flashPool, this.glintPool, this.confettiPool]
   }
 
   /** The mesh that draws the soft star marks, one instance each. */
@@ -311,7 +313,10 @@ export class EffectsRig {
   /** Coins arcing out of a chest, a golden ring and a puff of dust; a rank-up shimmers blue and white. */
   private chestShow(at: Vec2, rank: boolean): void {
     this.ring(at, 3, 0.5, rank ? FX_COLORS.rank : FX_COLORS.goldPale, rank ? FX_COLORS.rankEnd : FX_COLORS.gold, 0.1)
+    // A second, wider pulse behind the first makes the floor ring read from a phone's distance.
+    this.ring(at, 4.6, 0.7, FX_COLORS.flash, rank ? FX_COLORS.rankEnd : FX_COLORS.goldPale, 0.12)
     this.flash(at, 0.9, 6, 0.5, rank ? FX_COLORS.rank : FX_COLORS.goldPale, rank ? FX_COLORS.rankEnd : FX_COLORS.gold)
+    this.confetti(at)
     this.glint(at, 1.3, 3.6, 0.4, rank ? FX_COLORS.rank : FX_COLORS.flash, rank ? FX_COLORS.rankEnd : FX_COLORS.gold)
     this.around(this.puffPool, 8, (angle) => {
       const speed = this.between(1.5, 2.6)
@@ -346,6 +351,19 @@ export class EffectsRig {
     })
   }
 
+  /** Paper scraps in heraldic colors thrown up out of a chest; the count follows the density setting. */
+  private confetti(at: Vec2): void {
+    this.around(this.confettiPool, 16, (angle, i) => {
+      const speed = this.between(1.5, 4)
+      const color = CONFETTI_COLORS[i % CONFETTI_COLORS.length] as number
+      return spec({
+        x: at.x, y: 0.9, z: at.z, vx: Math.cos(angle) * speed, vy: this.between(5, 8), vz: Math.sin(angle) * speed,
+        // Strong drag and weak gravity make paper flutter down rather than drop like a stone.
+        gravity: 9, drag: 0.5, life: this.between(0.9, 1.3) * this.lifeScale, size0: 1, size1: 1, color0: color, color1: color, spin: 10,
+      })
+    })
+  }
+
   /** The Knighting celebration: golden rings of light, rising sparks and a crown-shaped flash overhead. */
   private knighting(at: Vec2): void {
     this.ring(at, 4.6, 0.75, FX_COLORS.goldPale, FX_COLORS.gold, 0.12)
@@ -362,6 +380,18 @@ export class EffectsRig {
     })
   }
 
+  /** A short trail of gold sparks rising where dropped coins pop out, so the loot catches the eye. */
+  private coinTrail(at: Vec2): void {
+    this.glint(at, 1, 2.4, 0.35, FX_COLORS.goldPale, FX_COLORS.gold)
+    this.around(this.sparkPool, 5, (angle) => {
+      const speed = this.between(0.3, 1)
+      return spec({
+        x: at.x, y: 0.8, z: at.z, vx: Math.cos(angle) * speed, vy: this.between(3, 5), vz: Math.sin(angle) * speed,
+        gravity: -0.5, drag: 0.6, life: this.between(0.5, 0.8) * this.lifeScale, size0: 0.55, size1: 0.1, color0: FX_COLORS.goldPale, color1: FX_COLORS.gold, spin: 8,
+      })
+    })
+  }
+
   /** A puff of dust where a unit or creature fell, and a few coins popping out for a creature. */
   private poof(at: Vec2, size: number, coins: number): void {
     this.around(this.puffPool, Math.round(6 * size), (angle) => {
@@ -372,6 +402,7 @@ export class EffectsRig {
       })
     })
     this.ring(at, 2.2 * size, 0.35, FX_COLORS.dust, FX_COLORS.smoke, 0.1)
+    if (coins > 0) this.coinTrail(at)
     for (let i = 0; i < coins; i++) {
       const angle = this.random() * TAU
       const speed = this.between(1, 2.6)
