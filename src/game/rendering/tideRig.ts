@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   Color,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -24,10 +25,12 @@ const SPACING = 1.15
 const MIN_FLAMES = 24
 const MAX_FLAMES = 240
 /** Embers rising off the wall: one for roughly this much edge length. */
-const EMBER_SPACING = 1.4
-const MAX_EMBERS = 120
+const EMBER_SPACING = 0.9
+const MAX_EMBERS = 200
 /** The circle shrinks at about this many units a second in a normal match; sudden death is far faster. */
 const SURGE_RATE = 0.6
+/** Most animated fire sheets standing on the wall; they fill the gaps between the flame tongues. */
+const MAX_SHEETS = 120
 /** The wasteland plane is this wide, enough to reach past the arena from any circle center. */
 const WASTE_SIZE = 260
 /** Height of the scorched plane: above the ground and patches, under the warband circles. */
@@ -177,11 +180,91 @@ function wastelandMaterial(live: GroundUniforms): ShaderMaterial {
   })
 }
 
+
+/** The values the animated fire shader reads; the rig updates them every frame. */
+interface FireUniforms {
+  [name: string]: { value: unknown }
+  uTime: { value: number }
+  uIntensity: { value: number }
+}
+
+/**
+ * Animated fire sheets: upright quads whose fragment shader draws a licking flame from scrolling
+ * noise, narrowing to a tip and shading from deep red through orange and gold to a pale core. Every
+ * sheet has its own seed, so no two burn alike. Additive, so overlapping sheets glow brighter.
+ */
+function fireMaterial(live: FireUniforms): ShaderMaterial {
+  return new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    fog: false,
+    uniforms: {
+      ...live,
+      uDeep: { value: new Color(TIDE_LOOK.flameOuter) },
+      uMid: { value: new Color(TIDE_LOOK.flameMid) },
+      uCore: { value: new Color(TIDE_LOOK.flameCore) },
+      uTip: { value: new Color(TIDE_LOOK.flameTip) },
+    },
+    vertexShader: `
+      attribute float aSeed;
+      varying vec2 vUv;
+      varying float vSeed;
+      void main() {
+        vUv = uv;
+        vSeed = aSeed;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform vec3 uDeep;
+      uniform vec3 uMid;
+      uniform vec3 uCore;
+      uniform vec3 uTip;
+      varying vec2 vUv;
+      varying float vSeed;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      // Three octaves: big licks, medium curls and fine flicker.
+      float fbm(vec2 p) {
+        return noise(p) * 0.55 + noise(p * 2.1) * 0.3 + noise(p * 4.3) * 0.15;
+      }
+      void main() {
+        float h = vUv.y;
+        float x = (vUv.x - 0.5) * 2.0;
+        // Noise scrolls upward faster toward the tip, so the flame streams rather than slides.
+        vec2 p = vec2(x * 1.4 + vSeed * 17.0, h * 2.4 - uTime * (1.3 + vSeed * 0.6));
+        float n = fbm(p);
+        // The body sways with the noise, more toward the tip, and narrows to a point.
+        float sway = (n - 0.5) * 0.9 * h;
+        float width = mix(0.95, 0.06, pow(h, 0.75));
+        float body = 1.0 - smoothstep(width * 0.35, width, abs(x + sway));
+        // Torn edges: noise eats into the flame, hardest near the tip.
+        float heat = body * (1.0 - h * 0.55) + (n - 0.5) * 0.7 - h * 0.35;
+        float flame = smoothstep(0.12, 0.5, heat);
+        // Hot core: the brightest part is the middle of the body near the root.
+        float t = clamp(heat * 1.25, 0.0, 1.0);
+        vec3 color = mix(uDeep, uMid, smoothstep(0.1, 0.4, t));
+        color = mix(color, uCore, smoothstep(0.4, 0.75, t));
+        color = mix(color, uTip, smoothstep(0.75, 1.0, t));
+        // A sheet fades out at its very root and top so it never shows a hard edge.
+        float edge = smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.85, 1.0, h));
+        gl_FragColor = vec4(color * 1.25, flame * edge * uIntensity);
+      }`,
+  })
+}
+
 /**
  * The Cinder Tide as a thing you can see: a wall of flame tongues standing on the edge of the safe
- * circle, flickering and leaning in, surging when the circle closes faster; scorched, cracked ground
+ * circle, flickering and leaning in, animated fire sheets licking between them, surging when the circle closes faster; scorched, cracked ground
  * inside the edge and burnt wasteland outside it; and embers rising off the wall. Everything is
- * instanced or one shader, so it costs four draw calls. It owns its geometry and must be disposed.
+ * instanced or one shader, so it costs five draw calls. It owns its geometry and must be disposed.
  */
 export class TideRig {
   readonly group = new Group()
@@ -195,6 +278,8 @@ export class TideRig {
   private readonly waste: Mesh
   private readonly ground: GroundUniforms = { uCenter: { value: [0, 0] }, uRadius: { value: 40 }, uTime: { value: 0 }, uSurge: { value: 0 } }
   private readonly wasteMaterial = wastelandMaterial(this.ground)
+  private readonly fireLive: FireUniforms = { uTime: { value: 0 }, uIntensity: { value: 1 } }
+  private readonly sheets = this.sheetMesh()
   private lastRadius: number | null = null
   private surge = 0
 
@@ -211,7 +296,7 @@ export class TideRig {
     this.waste.frustumCulled = false
     this.waste.renderOrder = -1
     this.group.add(this.waste)
-    this.group.add(this.broad, this.thin, this.embers)
+    this.group.add(this.broad, this.thin, this.embers, this.sheets)
   }
 
   /** How hard the wall is surging right now, 0 while the circle holds still. */
@@ -226,6 +311,23 @@ export class TideRig {
     const mesh = new InstancedMesh(geometry, material, MAX_FLAMES)
     mesh.frustumCulled = false
     mesh.count = 0
+    return mesh
+  }
+
+  /** Upright fire sheets, anchored at their root, each with its own noise seed. */
+  private sheetMesh(): InstancedMesh {
+    const geometry = new PlaneGeometry(1, 1)
+    geometry.translate(0, 0.5, 0)
+    const material = fireMaterial(this.fireLive)
+    this.geometries.push(geometry)
+    this.materials.push(material)
+    const mesh = new InstancedMesh(geometry, material, MAX_SHEETS)
+    const seeds = new Float32Array(MAX_SHEETS)
+    for (let i = 0; i < MAX_SHEETS; i++) seeds[i] = hash(i, 21)
+    geometry.setAttribute('aSeed', new InstancedBufferAttribute(seeds, 1))
+    mesh.frustumCulled = false
+    mesh.count = 0
+    mesh.renderOrder = 1
     return mesh
   }
 
@@ -262,6 +364,7 @@ export class TideRig {
     this.drawGround(tide.center.x, tide.center.z, radius, t)
     this.drawFlames(tide.center.x, tide.center.z, radius, t, tide.active || tide.suddenDeath ? 1 : 0.6)
     this.drawEmbers(tide.center.x, tide.center.z, radius, t)
+    this.drawSheets(tide.center.x, tide.center.z, radius, t, tide.active || tide.suddenDeath ? 1 : 0.6)
   }
 
   private drawGround(x: number, z: number, radius: number, time: number): void {
@@ -281,7 +384,7 @@ export class TideRig {
       // Every other flame stands a little further out, so the wall has depth instead of one line.
       const reach = radius + 0.3 + (k % 2) * 1.1 + hash(k, 5) * 0.5
       const phase = hash(k, 1) * Math.PI * 2
-      const height = (2.8 + 2.6 * hash(k, 2)) * intensity * flicker(time, phase) * (1 + 0.45 * this.surge)
+      const height = (1.9 + 1.7 * hash(k, 2)) * intensity * flicker(time, phase) * (1 + 0.45 * this.surge)
       const width = (0.85 + 0.5 * hash(k, 3)) * (0.9 + 0.15 * Math.sin(time * 8 + phase))
 
       // Lean toward the safe ground, swaying; a surge pushes the whole wall inward.
@@ -295,6 +398,22 @@ export class TideRig {
     }
     this.commit(this.broad, broad)
     this.commit(this.thin, thin)
+  }
+
+  /** Stands the animated fire sheets between the tongues, facing the camera and a little taller on a surge. */
+  private drawSheets(cx: number, cz: number, radius: number, time: number, intensity: number): void {
+    const total = Math.min(MAX_SHEETS, Math.max(12, Math.ceil(flameCount(radius) / 2)))
+    for (let i = 0; i < total; i++) {
+      const angle = ((i + (hash(i, 22) - 0.5) * 0.5) / total) * Math.PI * 2
+      const reach = radius + 0.2 + hash(i, 23) * 1.4
+      const height = (4.4 + 2.6 * hash(i, 24)) * intensity * (1 + 0.4 * this.surge)
+      const width = 2.4 + 1.2 * hash(i, 25)
+      matrix.compose(position.set(cx + Math.cos(angle) * reach, 0.1, cz + Math.sin(angle) * reach), billboardFacing(), scale.set(width, height, 1))
+      this.sheets.setMatrixAt(i, matrix)
+    }
+    this.fireLive.uTime.value = time
+    this.fireLive.uIntensity.value = 0.9 + 0.2 * this.surge
+    this.commit(this.sheets, total)
   }
 
   private drawEmbers(cx: number, cz: number, radius: number, time: number): void {
@@ -332,6 +451,7 @@ export class TideRig {
     this.broad.dispose()
     this.thin.dispose()
     this.embers.dispose()
+    this.sheets.dispose()
     this.emberTexture?.dispose()
   }
 }
