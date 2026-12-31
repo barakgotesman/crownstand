@@ -248,6 +248,13 @@ export const FX_COLORS = {
   water: 0xbfe6ff,
 } as const
 
+/** Herb-and-leaf greens for healing: a living leaf, its shaded end and a pale new shoot. No neon. */
+export const HEAL_FX = {
+  leaf: 0x9bd36a,
+  leafEnd: 0x3f8f4a,
+  shoot: 0xe4f4b0,
+} as const
+
 /** Paper-scrap confetti of a bursting chest: wax, seal red, gold, field green, parchment and heraldic blue. No neon. */
 export const CONFETTI_COLORS = [0xf3e7c9, 0xb3392b, 0xf2c14e, 0x6b8f4e, 0xf6ead0, 0x4a6fa5] as const
 

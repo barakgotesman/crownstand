@@ -73,7 +73,7 @@ function act(state: GameState, warband: Warband, unit: Unit, target: Target | nu
     if (ally) {
       ally.hp = Math.min(ally.maxHp, ally.hp + stats.heal)
       unit.cooldown = stats.cooldown
-      state.events.push({ type: 'heal', warbandId: warband.id, from: { ...unit.pos }, to: { ...ally.pos } })
+      state.events.push({ type: 'heal', warbandId: warband.id, from: { ...unit.pos }, to: { ...ally.pos }, ...(unit.knight ? { knight: true } : {}) })
       return
     }
   }
