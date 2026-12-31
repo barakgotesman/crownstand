@@ -3,8 +3,8 @@ import { BackSide, BufferGeometry, Float32BufferAttribute, InstancedMesh, MeshBa
 import { createMatch } from '../engine/create'
 import { PropRig } from './propRig'
 import { UnitRig } from './unitRig'
-import { addInkEdge, attachOutline, createOutlineMaterial, createToonMaterial, disposeToon, gradientTexture, smoothShellNormals } from './toon'
-import { TOON } from '@/styles/tokens'
+import { addInkEdge, attachOutline, createOutlineMaterial, createToonMaterial, disposeToon, gradientTexture, outlineScale, smoothShellNormals } from './toon'
+import { OUTLINE, TOON } from '@/styles/tokens'
 
 /** A stand-in for the shader three.js hands to onBeforeCompile, with the two chunks we hook into. */
 function fakeShader(): WebGLProgramParametersWithUniforms {
@@ -137,6 +137,27 @@ describe('outline shells', () => {
     expect(shader.vertexShader).toContain('position + normalize( shellNormal ) * uThickness')
     expect(shader.uniforms.uThickness?.value).toBe(0.07)
     material.dispose()
+  })
+
+  it('widens the shell with camera distance so the line keeps its pixel width', () => {
+    const material = createOutlineMaterial(0.07)
+    const shader = {
+      uniforms: {},
+      vertexShader: '#include <common>\nvoid main() {\n  #include <begin_vertex>\n}',
+      fragmentShader: '',
+    } as unknown as WebGLProgramParametersWithUniforms
+    material.onBeforeCompile(shader, null as never)
+    expect(shader.vertexShader).toContain('modelViewMatrix * instanceMatrix')
+    expect(shader.vertexShader).toContain('uThickness * outlineScale')
+    expect(shader.uniforms.uReference?.value).toBe(OUTLINE.referenceDistance)
+    material.dispose()
+  })
+
+  it('scales thickness in proportion to distance, within the token limits', () => {
+    expect(outlineScale(OUTLINE.referenceDistance)).toBe(1)
+    expect(outlineScale(OUTLINE.referenceDistance * 1.5)).toBeCloseTo(1.5, 5)
+    expect(outlineScale(0.1)).toBe(OUTLINE.minScale)
+    expect(outlineScale(1000)).toBe(OUTLINE.maxScale)
   })
 
   it('shares the shape\'s positions and instance matrices, so it follows every instance for free', () => {

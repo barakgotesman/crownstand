@@ -12,7 +12,7 @@ import {
   UnsignedByteType,
   type WebGLProgramParametersWithUniforms,
 } from 'three'
-import { TOON } from '@/styles/tokens'
+import { OUTLINE, TOON } from '@/styles/tokens'
 
 /** How a toon material is drawn. */
 export interface ToonOptions {
@@ -128,19 +128,45 @@ export function smoothShellNormals(geometry: BufferGeometry): Float32Array {
 }
 
 /**
+ * How much to widen an outline shell at a camera distance so its line keeps the same width on screen:
+ * a shape twice as far away is half as big in pixels, so its shell must stand off twice as far. The
+ * vertex shader of `createOutlineMaterial` applies the same rule.
+ * @param distance - Distance from the camera to the shape.
+ * @returns A multiplier for the shell thickness, kept between the token limits.
+ */
+export function outlineScale(distance: number): number {
+  return Math.min(OUTLINE.maxScale, Math.max(OUTLINE.minScale, distance / OUTLINE.referenceDistance))
+}
+
+/**
  * Makes the material that draws an outline shell: the shape pushed outward along its smoothed corner
  * directions, painted solid ink, and drawn from the inside only, so what shows around a figure is a thin
- * dark rim, the way a drawn outline looks.
- * @param thickness - How far the shell stands off the shape, in model units.
+ * dark rim, the way a drawn outline looks. The push grows with camera distance (see `outlineScale`), so
+ * the line keeps its pixel width when the camera pulls back for a bigger warband.
+ * @param thickness - How far the shell stands off the shape at the reference camera distance, in model units.
  * @param ink - Outline color.
  */
 export function createOutlineMaterial(thickness: number, ink: string = TOON.ink): MeshBasicMaterial {
   const material = new MeshBasicMaterial({ color: ink, side: BackSide })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uThickness = { value: thickness }
+    shader.uniforms.uReference = { value: OUTLINE.referenceDistance }
+    shader.uniforms.uMinScale = { value: OUTLINE.minScale }
+    shader.uniforms.uMaxScale = { value: OUTLINE.maxScale }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 ${SHELL_NORMAL};\nuniform float uThickness;`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position + normalize( ${SHELL_NORMAL} ) * uThickness;`)
+      .replace(
+        '#include <common>',
+        `#include <common>\nattribute vec3 ${SHELL_NORMAL};\nuniform float uThickness;\nuniform float uReference;\nuniform float uMinScale;\nuniform float uMaxScale;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        [
+          '// Distance of this corner from the camera, through the instance placement.',
+          'float shellDistance = -( modelViewMatrix * instanceMatrix * vec4( position, 1.0 ) ).z;',
+          'float outlineScale = clamp( shellDistance / uReference, uMinScale, uMaxScale );',
+          `vec3 transformed = position + normalize( ${SHELL_NORMAL} ) * uThickness * outlineScale;`,
+        ].join('\n'),
+      )
   }
   material.customProgramCacheKey = () => `outline-${thickness}`
   return material
